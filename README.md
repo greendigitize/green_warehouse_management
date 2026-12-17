@@ -1,4 +1,35 @@
-# Green Warehouse Management — Inventory + Manufacturing + Fleet
+# Green Warehouse Management
+
+**Inventory · Receiving · Manufacturing · Delivery · Fleet**, in one free Windows software that works in any browser.
+
+<p align="center">
+  <a href="https://github.com/greendigitize/green_warehouse_management/releases/latest"><b>⬇ Download the latest Setup (Windows)</b></a>
+</p>
+
+<p align="center">
+  <img src="assets/01-home.png" alt="Home dashboard" width="100%">
+  <br><sub><b>Home</b>: KPI cards, production vs deliveries chart, trial balance at a glance</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="assets/02-inventory.png" alt="Inventory" width="100%"><br><sub><b>Inventory</b>: items, multi-unit packages, warehouses</sub></td>
+    <td width="50%" align="center"><img src="assets/03-receiving.png" alt="Receiving" width="100%"><br><sub><b>Receiving</b>: goods receipt (stock in) from vendors</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="assets/04-manufacturing.png" alt="Manufacturing" width="100%"><br><sub><b>Manufacturing</b>: BOM with scrap → recycle cycle</sub></td>
+    <td width="50%" align="center"><img src="assets/05-delivery.png" alt="Delivery" width="100%"><br><sub><b>Delivery</b>: orders by fleet and driver</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="assets/06-fleet.png" alt="Fleet" width="100%"><br><sub><b>Fleet</b>: expenses, drivers, partner equity</sub></td>
+    <td width="50%" align="center"><img src="assets/07-report.png" alt="Reports" width="100%"><br><sub><b>Reports</b>: trial balance, profit & loss, stock, fleet</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="assets/08-settings.png" alt="Settings" width="80%"><br><sub><b>Settings</b>: modules on/off, users & roles, Excel print templates, backup, LAN + World Wide access</sub></td>
+  </tr>
+</table>
+
+---
 
 A complete, self-hosted business system for factories and distributors that run their own trucks.
 It installs with **one click on Windows**, keeps everything in one folder on drive **D:**, and runs in **any web browser** on PCs, tablets and mobiles across your LAN or the internet.
