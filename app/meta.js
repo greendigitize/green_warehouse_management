@@ -157,7 +157,7 @@ dt('BOM', { module: 'Manufacturing', label: 'Bill of Materials (Recipe with scra
 ], list: ['bom_name', 'item', 'qty', 'scrap_type', 'scrap_value'] });
 
 /* ---------------- Transactions ---------------- */
-dt('Purchase Receipt', { module: 'Purchase', label: 'Purchase Receipts (raw material from vendor)', submittable: 1, series: 'PR-', print: 1, fields: [
+dt('Purchase Receipt', { module: 'Purchase', label: 'Goods Receipts (stock in from vendor)', dname: 'Goods Receipt', submittable: 1, series: 'PR-', print: 1, fields: [
   { f: 'posting_date', t: 'date', l: 'Date', req: 1, d: '@today' },
   { f: 'vendor', t: 'link', o: 'Vendor', l: 'Vendor', req: 1 },
   { f: 'bill_no', t: 'data', l: 'Vendor Bill No' },
@@ -262,6 +262,7 @@ dt('Partner Transaction', { module: 'Fleet', label: 'Partner Capital & Withdrawa
 dt('Role', { module: 'Settings', label: 'Roles & Permissions', key: 'role_name', fields: [
   { f: 'role_name', t: 'data', l: 'Role Name', req: 1 },
   { f: 'all_reports', t: 'check', l: 'Can see all Reports' },
+  { f: 'network_access', t: 'check', l: 'Can see Network settings (LAN / World Wide links)' },
   { f: 'permissions', t: 'table', o: 'Role Permission', l: 'Permissions' },
 ], list: ['role_name'] });
 dt('User', { module: 'Settings', label: 'Users', key: 'username', fields: [

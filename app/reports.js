@@ -291,7 +291,7 @@ function trialBalance(asOf) {
   // stock by item type
   for (const r of all(`SELECT i.item_type t, COALESCE(SUM(s.base_qty*s.rate),0) v FROM sle s JOIN ${T('Item')} i ON i.name=s.item WHERE s.posting_date<=? GROUP BY i.item_type`, D))
     post('Stock in Hand - ' + (r.t || 'Other'), '1 Assets', r.v);
-  post('Vendors (purchases payable)', '2 Liabilities', -sv('Purchase Receipt'));
+  post('Vendors (goods received, payable)', '2 Liabilities', -sv('Purchase Receipt'));
   post('Cost of Goods Delivered', '5 Expenses', -sv('Delivery Order'));
   post('Stock Adjustment / Opening Stock', '3 Equity', -sv('Stock Adjustment'));
   post('Production Variance (rounding / loss)', '5 Expenses', -(sv('Production Order') + sv('Stock Transfer')));

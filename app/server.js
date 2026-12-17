@@ -71,7 +71,7 @@ app.get('/api/me', wrap(req => {
     meta[k] = hid.size ? Object.assign({}, m, { fields: m.fields.filter(f => !hid.has(f.f)), list: m.list.filter(f => !hid.has(f)) }) : m;
   }
   // link targets must be known to the UI even if not readable
-  return { user: u, meta, modules: C.modules(), reports: Reports.listReports(u), company: C.getSingle('company'), version: VERSION, lan: lanUrls() };
+  return { user: u, meta, modules: C.modules(), reports: Reports.listReports(u), company: C.getSingle('company'), version: VERSION, lan: u.network ? lanUrls() : [] };
 }));
 app.post('/api/change-password', wrap(req => {
   const { old_password, new_password } = req.body;
@@ -270,7 +270,8 @@ app.get('/api/backup/gdrive/callback', async (req, res) => {
   try { await Backup.gCallback(req.query.code, gRedirect()); res.send('<h2 style="font-family:sans-serif;color:#1e7b4f">✅ Google Drive connected. You can close this tab.</h2><script>setTimeout(()=>location.href="/#/settings/backup",1500)</script>'); }
   catch (e) { res.status(400).send('Google Drive connect failed: ' + e.message); }
 });
-app.get('/api/remote', wrap(req => { adminOnly(req.user); return Tunnel.status(); }));
+const netOnly = u => { if (!u.network) throw new C.UserError('Only admin or Manager can see network settings', 403); };
+app.get('/api/remote', wrap(req => { netOnly(req.user); return Tunnel.status(); }));
 app.put('/api/remote', wrap(req => { adminOnly(req.user); return Tunnel.save(req.body || {}); }));
 let UPD = { t: 0, data: null };
 app.get('/api/update-check', wrap(async req => {

@@ -14,8 +14,8 @@ It installs with **one click on Windows**, keeps everything in one folder on dri
 - Stock transfers, opening stock, stock count corrections, negative-stock protection
 - Live "Available" stock shown on every row while entering
 
-**Purchase**
-- Purchase Receipt: raw material from vendor straight into Warehouse1 / Warehouse2, with bill image
+**Receiving (Stock In)**
+- Goods Receipt (GRN): raw material from vendor straight into Warehouse1 / Warehouse2, with bill image
 
 **Manufacturing**
 - Recipes (BOM): RM1 + RM2 + RM3 → Finished product

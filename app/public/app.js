@@ -38,7 +38,7 @@ const ic = (n, c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c || '#fff'
 
 const MODS = [
   { k: 'Inventory', l: 'Inventory', c: '#1e8a57', i: 'box', dts: ['Item', 'Warehouse', 'Stock Transfer', 'Stock Adjustment', 'UoM', 'Item Group'], reps: ['stock_balance', 'stock_ledger', 'item_summary', 'warehouse_summary', 'warehouse_movement', 'reorder'] },
-  { k: 'Purchase', l: 'Purchase', c: '#2874a6', i: 'cart', dts: ['Purchase Receipt', 'Vendor'], reps: ['stock_balance'] },
+  { k: 'Purchase', l: 'Receiving', c: '#2874a6', i: 'cart', dts: ['Purchase Receipt', 'Vendor'], reps: ['stock_balance'] },
   { k: 'Manufacturing', l: 'Manufacturing', c: '#7d3c98', i: 'factory', dts: ['Production Order', 'BOM', 'Stock Transfer'], reps: ['production', 'stock_balance'] },
   { k: 'Sales', l: 'Delivery', c: '#d35400', i: 'deliver', dts: ['Delivery Order', 'Customer'], reps: ['deliveries'] },
   { k: 'Fleet', l: 'Fleet', c: '#b03a2e', i: 'truck', dts: ['Fleet Expense', 'Fleet', 'Driver', 'Driver Reimbursement', 'Fleet Income', 'Partner Transaction', 'Partner', 'Expense Type', 'Customer'], reps: ['fleet_expenses', 'fleet_profit', 'partner_equity', 'driver_reimbursement', 'service_due', 'deliveries'] },
@@ -75,6 +75,7 @@ function fmt(v, t) {
   return String(v);
 }
 const meta = dt => ME.meta[dt];
+const dn = dt => (ME.meta[dt] && ME.meta[dt].dname) || dt; // display name (e.g. Purchase Receipt -> Goods Receipt)
 const perm = (dt, p) => ME.user.perms[dt] && ME.user.perms[dt][p];
 const fieldOf = (dt, f) => (meta(dt).fields.find(x => x.f === f) || { t: 'data', l: f === 'name' ? 'ID' : f === 'status' ? 'Status' : f });
 const short = l => String(l || '').replace(/\s*\(.*\)/, '');
@@ -83,7 +84,7 @@ const titleH = l => `${esc(short(l))}${sub(l) ? `<small class="h-sub">${esc(sub(
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60e3).toISOString().slice(0, 10);
 
 /* ---------------- shell: topbar + left sidebar (ERPNext style) + workpage ---------------- */
-const SETTINGS_LINKS = () => (ME.user.is_admin ? [['company', 'Company'], ['modules', 'Modules On / Off'], ['users', 'Users & Roles'], ['templates', 'Print Templates (Excel)'], ['backup', 'Backup'], ['demo', 'Demo Data'], ['audit', 'Audit Log']] : []).concat([['network', 'Network: LAN + World Wide'], ['password', 'My Password']]);
+const SETTINGS_LINKS = () => (ME.user.is_admin ? [['company', 'Company'], ['modules', 'Modules On / Off'], ['users', 'Users & Roles'], ['templates', 'Print Templates (Excel)'], ['backup', 'Backup'], ['demo', 'Demo Data'], ['audit', 'Audit Log']] : []).concat(ME.user.network ? [['network', 'Network: LAN + World Wide']] : []).concat(ME.user.is_admin ? [['updates', 'Updates']] : []).concat([['password', 'My Password']]);
 let OPEN = null, CUR = null; // expanded head, active route key
 function sideLinks(m) {
   if (m.k === 'Settings') return SETTINGS_LINKS().map(([k, l]) => ({ h: '#/settings/' + k, l, key: 'settings/' + k }));
@@ -100,7 +101,7 @@ function ensureShell() {
    <a class="brand" href="#/"><img src="/icon.svg" alt=""><span>Green Warehouse</span></a>
    <div class="aw"><input id="aw" placeholder="Search or type a command  (Ctrl + K)" autocomplete="off"><div class="dd" id="awd"></div></div>
    <div class="me" id="me"><div class="av">${esc((u.full_name || u.username)[0].toUpperCase())}</div><span class="nm">${esc(u.full_name)}</span>
-   <div class="menu" id="menu"><a href="#/settings/password">Change Password</a><a href="#/settings/network">LAN / Mobile Access</a><a href="#" id="logout">Logout</a></div></div></header>
+   <div class="menu" id="menu"><a href="#/settings/password">Change Password</a>${u.network ? '<a href="#/settings/network">LAN / World Wide</a>' : ''}<a href="#" id="logout">Logout</a></div></div></header>
    <div class="body"><aside id="side"></aside><div class="scrim" id="scrim"></div><main id="page"></main></div>`;
   $('#me').onclick = e => { e.stopPropagation(); $('#menu').classList.toggle('open'); };
   document.addEventListener('click', () => { const m = $('#menu'); if (m) m.classList.remove('open'); });
@@ -162,7 +163,7 @@ function bindAwesome() {
     const out = [];
     for (const [dt, m] of Object.entries(ME.meta)) if (!m.child && perm(dt, 'read')) {
       out.push({ l: (m.label || dt).replace(/\s*\(.*\)/, ''), s: 'List', h: '#/list/' + enc(dt) });
-      if (perm(dt, 'create')) out.push({ l: 'New ' + dt, s: 'Create', h: '#/form/' + enc(dt) + '/new' });
+      if (perm(dt, 'create')) out.push({ l: 'New ' + dn(dt), s: 'Create', h: '#/form/' + enc(dt) + '/new' });
     }
     for (const r of ME.reports) out.push({ l: r.label.replace(/\s*\(.*\)/, ''), s: 'Report', h: '#/report/' + r.name });
     for (const [k, l] of SETTINGS_LINKS()) out.push({ l, s: 'Settings', h: '#/settings/' + k });
@@ -253,7 +254,7 @@ async function renderHome() {
   const u = ME.user;
   const quick = [['Purchase Receipt', 'cart'], ['Production Order', 'factory'], ['Delivery Order', 'deliver'], ['Fleet Expense', 'oil']].filter(([d]) => meta(d) && perm(d, 'create'));
   shell([['Home']], `${MARQ}<div class="ph"><div><h1>Assalam o Alaikum, ${esc(u.full_name)}</h1><p>${esc(ME.company.company_name)} · ${fmt(today(), 'date')}</p></div>
-   <div class="acts">${quick.map(([d, i]) => `<a class="btn sm" href="#/form/${enc(d)}/new">${ic(i, 'currentColor')}${esc(d)}</a>`).join('')}</div></div>
+   <div class="acts">${quick.map(([d, i]) => `<a class="btn sm" href="#/form/${enc(d)}/new">${ic(i, 'currentColor')}${esc(dn(d))}</a>`).join('')}</div></div>
    <div id="demo-note"></div><div class="hgrid"><div id="chart"></div><div id="tbp"></div></div>
    <div class="kpis" id="kpis">${'<div class="kpi sk"></div>'.repeat(4)}</div>
    <div class="panel" id="recent"><div class="panel-h"><div><b>Recent Activity</b><small>Latest documents</small></div></div><div class="empty">Loading…</div></div>${CREDIT()}`, 'home');
@@ -276,7 +277,7 @@ async function renderHome() {
     if (!K.length) $('#kpis').remove();
     const r = d.recent || [];
     $('#recent').innerHTML = `<div class="panel-h"><div><b>Recent Activity</b><small>Latest documents you can see</small></div></div>` + (r.length ? `<div class="tscroll flat"><table class="tbl resp"><thead><tr><th>Document</th><th>Type</th><th>Party / Fleet</th><th>Date</th><th>Status</th><th class="n">Value</th></tr></thead><tbody>
-      ${r.map(x => `<tr class="click" data-h="#/form/${enc(x.doctype)}/${enc(x.name)}"><td data-l="Document" class="lnk">${esc(x.name)}</td><td data-l="Type">${esc(x.doctype)}</td><td data-l="Party">${esc(x.party || '')}</td><td data-l="Date">${fmt(x.posting_date, 'date')}</td><td data-l="Status"><span class="badge ${esc(x.status)}">${esc(x.status)}</span></td><td data-l="Value" class="n">${x.value ? fmt(x.value, 'currency') : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No activity yet.</div>');
+      ${r.map(x => `<tr class="click" data-h="#/form/${enc(x.doctype)}/${enc(x.name)}"><td data-l="Document" class="lnk">${esc(x.name)}</td><td data-l="Type">${esc(dn(x.doctype))}</td><td data-l="Party">${esc(x.party || '')}</td><td data-l="Date">${fmt(x.posting_date, 'date')}</td><td data-l="Status"><span class="badge ${esc(x.status)}">${esc(x.status)}</span></td><td data-l="Value" class="n">${x.value ? fmt(x.value, 'currency') : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No activity yet.</div>');
     $$('#recent tr.click').forEach(tr => tr.onclick = () => go(tr.dataset.h));
   } catch (e) { const k = $('#kpis'); if (k) k.remove(); }
 }
@@ -364,7 +365,7 @@ function drawForm() {
   const { dt, m, doc } = F;
   const mod = MODS.find(x => x.k === m.module || (x.dts || []).includes(dt)) || MODS[0];
   const ed = editable();
-  const title = doc.__new ? `New ${dt}` : (doc.name + (m.title && doc[m.title] ? ' · ' + doc[m.title] : ''));
+  const title = doc.__new ? `New ${dn(dt)}` : (doc.name + (m.title && doc[m.title] ? ' · ' + doc[m.title] : ''));
   const btns = [];
   if (ed && m.submittable && perm(dt, 'submit')) btns.push(`<button class="btn" data-a="save">Save Draft</button><button class="btn p" data-a="savesubmit">${m.approve ? '✔ Save & Approve' : '✔ Save & Submit'}</button>`);
   else if (ed) btns.push(`<button class="btn p" data-a="save">💾 Save</button>`);
@@ -661,7 +662,7 @@ async function renderReport(name, qs) {
       if (o.chart) { const mx = Math.max(...o.rows.map(r => +r[o.chart.value] || 0)) || 1; chart = `<div class="card chart">${o.rows.slice(0, 15).map(r => `<div class="r"><span>${esc(r[o.chart.label])}</span><div class="b" style="width:${(+r[o.chart.value] || 0) / mx * 100}%"></div><b style="text-align:right">${fmt(r[o.chart.value], 'currency')}</b></div>`).join('')}</div>`; }
       $('#out').innerHTML = `<div style="margin:0 0 8px;color:var(--mu);font-size:12.5px"><b style="color:var(--tx)">${esc(ME.company.company_name)}</b> · ${esc(o.label)} ${filt ? '· ' + filt : ''}</div>${chart}
        <div class="tscroll"><table class="tbl resp"><thead><tr>${o.columns.map(c => `<th class="${num(c) ? 'n' : ''}">${esc(c.l)}</th>`).join('')}</tr></thead><tbody>
-       ${o.rows.map(r => `<tr class="${r.__cls ? 'rw-' + r.__cls : ''}">${o.columns.map(c => { let v = esc(fmt(r[c.f], c.t));
+       ${o.rows.map(r => `<tr class="${r.__cls ? 'rw-' + r.__cls : ''}">${o.columns.map(c => { let v = c.f === 'voucher_type' ? esc(dn(r[c.f])) : esc(fmt(r[c.f], c.t));
          if (c.link && r[c.f]) { const ldt = c.link === 'voucher_type' ? r.voucher_type : c.link; if (ldt && meta(ldt)) v = `<a href="#/form/${enc(ldt)}/${enc(r[c.f])}">${v}</a>`; }
          if (c.t === 'image') v = r[c.f] ? `<a href="#" data-zoom="${esc(r[c.f])}">📎 view</a>` : '';
          if (c.f === 'status') v = `<span class="badge ${esc(r[c.f])}">${v}</span>`;
@@ -704,7 +705,7 @@ async function renderSettings(sec) {
     if (sec === 'modules') {
       const md = await api('GET', '/api/modules');
       const L = [['inventory', 'Inventory', 'Items, warehouses, units / packages, transfers, opening stock, stock reports', 'box'],
-        ['purchase', 'Purchase', 'Purchase receipts from vendors (needs Inventory)', 'cart'],
+        ['purchase', 'Receiving', 'Goods receipts (stock in) from vendors (needs Inventory)', 'cart'],
         ['manufacturing', 'Manufacturing', 'BOM with scrap / recycle, production orders (needs Inventory)', 'factory'],
         ['delivery', 'Delivery', 'Delivery orders to customers from finished warehouses (needs Inventory)', 'deliver'],
         ['fleet', 'Fleet', 'Vehicles, drivers, partners equity, expenses, reimbursement, fleet income', 'truck'],
@@ -764,7 +765,7 @@ async function renderSettings(sec) {
       sp.innerHTML = `<div class="tscroll"><table class="tbl resp"><thead><tr><th>Time (UTC)</th><th>User</th><th>Action</th><th>Document</th></tr></thead><tbody>${a.map(r => `<tr><td data-l="Time">${esc(r.ts)}</td><td data-l="User">${esc(r.user)}</td><td data-l="Action">${esc(r.action)}</td><td data-l="Doc">${meta(r.doctype) && r.action !== 'Delete' ? `<a href="#/form/${enc(r.doctype)}/${enc(r.docname)}">${esc(r.doctype)} ${esc(r.docname)}</a>` : esc(r.doctype + ' ' + r.docname)}</td></tr>`).join('')}</tbody></table></div>`;
     }
     if (sec === 'network') {
-      const st = ME.user.is_admin ? await api('GET', '/api/remote') : null;
+      const st = await api('GET', '/api/remote');
       sp.innerHTML = `<div class="panel" style="margin-bottom:16px"><div class="panel-h"><div><b>1 · Local Network (LAN / Wi-Fi)</b><small>Office PCs, tablets and mobiles on the same network</small></div><span class="badge Active">Always on</span></div>
         <div style="padding:14px 18px">${ME.lan.map(u => `<p style="font-size:17px;margin:4px 0"><b><a class="lnk" href="${esc(u)}">${esc(u)}</a></b> <button class="btn sm" data-copy="${esc(u)}">Copy</button></p>`).join('') || '<p>No network card found.</p>'}
         <p style="color:var(--mu);font-size:13px">📱 Mobile: open the address in Chrome → menu → <b>Add to Home screen</b>.</p></div></div>

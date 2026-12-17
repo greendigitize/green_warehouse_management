@@ -147,15 +147,16 @@ function userInfo(username) {
   const whs = db.prepare(`SELECT warehouse FROM ${tbl('User Warehouse')} WHERE parent=?`).all(username).map(r => r.warehouse);
   const drivers = db.prepare(`SELECT name FROM ${tbl('Driver')} WHERE user=?`).all(username).map(r => r.name);
   const perms = {};
-  let allReports = !!u.is_admin;
+  let allReports = !!u.is_admin, network = !!u.is_admin;
   for (const d of DOCTYPES) {
     perms[d] = u.is_admin ? { read: 1, create: 1, write: 1, submit: 1, cancel: 1, delete: 1, own: 0 } : { read: 0, create: 0, write: 0, submit: 0, cancel: 0, delete: 0, own: 1 };
   }
   if (!u.is_admin) {
     const seenOwnFalse = {};
     for (const r of roles) {
-      const role = db.prepare(`SELECT all_reports FROM ${tbl('Role')} WHERE name=?`).get(r);
+      const role = db.prepare(`SELECT all_reports, network_access FROM ${tbl('Role')} WHERE name=?`).get(r);
       if (role && role.all_reports) allReports = true;
+      if (role && role.network_access) network = true;
       for (const p of db.prepare(`SELECT * FROM ${tbl('Role Permission')} WHERE parent=?`).all(r)) {
         const P = perms[p.doctype]; if (!P) continue;
         for (const k of ['read', 'create', 'write', 'submit', 'cancel', 'delete']) if (p['p_' + k]) P[k] = 1;
@@ -166,7 +167,7 @@ function userInfo(username) {
     for (const d of DOCTYPES) if (!perms[d].read) perms[d].own = 0;
   }
   for (const d of DOCTYPES) if (!doctypeOn(d)) perms[d] = { read: 0, create: 0, write: 0, submit: 0, cancel: 0, delete: 0, own: 0 };
-  return { username, full_name: u.full_name, is_admin: !!u.is_admin, roles, warehouses: whs, drivers, perms, allReports };
+  return { username, full_name: u.full_name, is_admin: !!u.is_admin, roles, warehouses: whs, drivers, perms, allReports, network };
 }
 function can(user, doctype, ptype) {
   const p = user.perms[doctype];
@@ -525,6 +526,13 @@ function remove(user, doctype, name) {
 
 /* ---------------- seed ---------------- */
 function ensureBase() {
+  // Manager role: everything except users/roles, all reports, network settings
+  if (!exists('Role', 'Manager')) {
+    db.prepare(`INSERT INTO ${tbl('Role')}(name,docstatus,owner,created,modified,role_name,all_reports,network_access) VALUES('Manager',0,'system',?,?,'Manager',1,1)`).run(now(), now());
+    let i = 0;
+    for (const d of DOCTYPES) if (d !== 'User' && d !== 'Role')
+      db.prepare(`INSERT INTO ${tbl('Role Permission')}(parent,parenttype,parentfield,idx,doctype,p_read,p_create,p_write,p_submit,p_cancel,p_delete,own_only) VALUES('Manager','Role','permissions',?,?,1,1,1,1,1,1,0)`).run(++i, d);
+  }
   if (!exists('Warehouse', 'Recycle / Scrap')) db.prepare(`INSERT INTO ${tbl('Warehouse')}(name,docstatus,owner,created,modified,warehouse_name,warehouse_type) VALUES(?,0,'system',?,?,?,?)`).run('Recycle / Scrap', now(), now(), 'Recycle / Scrap', 'Scrap / Recycle');
 }
 function seed() {
