@@ -1,0 +1,323 @@
+// Green Warehouse Management - Manufacturing + Inventory + Fleet  |  Green Digitize
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const os = require('os');
+const express = require('express');
+const C = require('./core');
+const Reports = require('./reports');
+const Print = require('./print');
+const Backup = require('./backup');
+const Demo = require('./demo');
+const Tunnel = require('./tunnel');
+const ExcelJS = require('exceljs');
+const VERSION = require('./package.json').version;
+
+C.open();
+const cfgPath = path.join(C.DATA, 'config.json');
+const cfg = Object.assign({ port: 8090 }, fs.existsSync(cfgPath) ? JSON.parse(fs.readFileSync(cfgPath, 'utf8')) : {});
+if (!fs.existsSync(cfgPath)) fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2));
+const PORT = +process.env.GREEN_PORT || cfg.port;
+
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '250mb' }));
+app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); res.set('X-Frame-Options', 'SAMEORIGIN'); next(); });
+
+/* ---------- session ---------- */
+function cookies(req) { const o = {}; (req.headers.cookie || '').split(';').forEach(c => { const i = c.indexOf('='); if (i > 0) o[c.slice(0, i).trim()] = decodeURIComponent(c.slice(i + 1).trim()); }); return o; }
+function auth(req) {
+  const t = cookies(req).gsid; if (!t) return null;
+  const s = C.db.prepare('SELECT * FROM sessions WHERE token=?').get(t);
+  if (!s || s.expires < C.now()) return null;
+  return C.userInfo(s.username);
+}
+const wrap = fn => async (req, res) => {
+  try {
+    req.user = auth(req);
+    if (!req.user) return res.status(401).json({ error: 'Please login' });
+    const out = await fn(req, res);
+    if (out !== undefined && !res.headersSent) res.json(out);
+  } catch (e) {
+    if (!e.code || e.code >= 500 || typeof e.code !== 'number') console.error(e);
+    res.status(typeof e.code === 'number' ? e.code : 500).json({ error: e.message });
+  }
+};
+const adminOnly = u => { if (!u.is_admin) throw new C.UserError('Only System Administrator can do this', 403); };
+
+const fails = {};
+app.post('/api/login', (req, res) => {
+  const ip = req.ip; const f = fails[ip] || { n: 0, t: 0 };
+  if (f.n >= 8 && Date.now() - f.t < 5 * 60e3) return res.status(429).json({ error: 'Too many attempts. Wait 5 minutes.' });
+  const { username, password } = req.body || {};
+  const u = C.db.prepare(`SELECT name, password_hash, enabled FROM ${C.tbl('User')} WHERE name=?`).get(String(username || '').trim());
+  if (!u || !u.enabled || !C.checkPw(password || '', u.password_hash)) { fails[ip] = { n: f.n + 1, t: Date.now() }; return res.status(401).json({ error: 'Invalid username or password' }); }
+  delete fails[ip];
+  const token = crypto.randomBytes(32).toString('hex');
+  const exp = new Date(Date.now() + 30 * 864e5).toISOString().replace('T', ' ').slice(0, 19);
+  C.db.prepare('INSERT INTO sessions(token,username,expires) VALUES(?,?,?)').run(token, u.name, exp);
+  C.db.prepare('DELETE FROM sessions WHERE expires<?').run(C.now());
+  res.set('Set-Cookie', `gsid=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${30 * 86400}`);
+  res.json({ ok: 1 });
+});
+app.post('/api/logout', (req, res) => { const t = cookies(req).gsid; if (t) C.db.prepare('DELETE FROM sessions WHERE token=?').run(t); res.set('Set-Cookie', 'gsid=; Path=/; Max-Age=0'); res.json({ ok: 1 }); });
+
+app.get('/api/me', wrap(req => {
+  const u = req.user;
+  const meta = {};
+  for (const [k, m] of Object.entries(C.META)) if (m.child || (u.perms[k] && u.perms[k].read)) {
+    const hid = C.hiddenFields(k);
+    meta[k] = hid.size ? Object.assign({}, m, { fields: m.fields.filter(f => !hid.has(f.f)), list: m.list.filter(f => !hid.has(f)) }) : m;
+  }
+  // link targets must be known to the UI even if not readable
+  return { user: u, meta, modules: C.modules(), reports: Reports.listReports(u), company: C.getSingle('company'), version: VERSION, lan: lanUrls() };
+}));
+app.post('/api/change-password', wrap(req => {
+  const { old_password, new_password } = req.body;
+  const h = C.value('User', req.user.username, 'password_hash');
+  if (!C.checkPw(old_password || '', h)) throw new C.UserError('Old password is wrong');
+  if (!new_password || new_password.length < 4) throw new C.UserError('New password too short');
+  C.db.prepare(`UPDATE ${C.tbl('User')} SET password_hash=? WHERE name=?`).run(C.hashPw(new_password), req.user.username);
+  return { ok: 1 };
+}));
+
+/* ---------- documents ---------- */
+app.get('/api/doc/:dt', wrap(req => C.list(req.user, req.params.dt, { search: req.query.search, limit: req.query.limit, offset: req.query.offset, filters: req.query.filters ? JSON.parse(req.query.filters) : null })));
+app.get('/api/doc/:dt/:name', wrap(req => {
+  C.can(req.user, req.params.dt, 'read');
+  const d = C.getDoc(req.params.dt, req.params.name); C.checkOwn(req.user, req.params.dt, d); return d;
+}));
+app.post('/api/doc/:dt', wrap(req => C.save(req.user, req.params.dt, req.body)));
+app.put('/api/doc/:dt/:name', wrap(req => C.save(req.user, req.params.dt, req.body, req.params.name)));
+app.post('/api/doc/:dt/:name/submit', wrap(req => C.submit(req.user, req.params.dt, req.params.name)));
+app.post('/api/doc/:dt/:name/cancel', wrap(req => C.cancel(req.user, req.params.dt, req.params.name)));
+app.post('/api/doc/:dt/:name/amend', wrap(req => C.amend(req.user, req.params.dt, req.params.name)));
+app.post('/api/doc/:dt/:name/edit', wrap(req => C.editSubmitted(req.user, req.params.dt, req.params.name)));
+app.delete('/api/doc/:dt/:name', wrap(req => C.remove(req.user, req.params.dt, req.params.name)));
+app.get('/api/link/:dt', wrap(req => C.linkSearch(req.params.dt, req.query.q)));
+app.get('/api/value/:dt/:name', wrap(req => {
+  const m = C.META[req.params.dt]; if (!m || m.child) throw new C.UserError('bad', 400);
+  const d = C.getDoc(req.params.dt, req.params.name);
+  if (req.params.dt === 'User') return { name: d.name };
+  return d;
+}));
+app.get('/api/stock', wrap(req => ({ qty: C.balance(req.query.item, req.query.warehouse, req.query.uom || C.value('Item', req.query.item, 'stock_uom')) })));
+app.get('/api/dashboard', wrap(req => {
+  const u = req.user, db = C.db, T = C.tbl, out = {};
+  const can = dt => u.perms[dt] && u.perms[dt].read && !u.perms[dt].own;
+  const v = (sql, ...a) => db.prepare(sql).get(...a).v || 0;
+  const d = new Date(); const m0 = C.today().slice(0, 7) + '-01';
+  const p = new Date(d.getFullYear(), d.getMonth() - 1, 1); const pm0 = `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, '0')}-01`;
+  const pEnd = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 0)).toISOString().slice(0, 10);
+  if (can('Production Order')) out.production = {
+    cur: v(`SELECT COALESCE(SUM(total_output),0) v FROM ${T('Production Order')} WHERE docstatus=1 AND posting_date>=?`, m0),
+    prev: v(`SELECT COALESCE(SUM(total_output),0) v FROM ${T('Production Order')} WHERE docstatus=1 AND posting_date BETWEEN ? AND ?`, pm0, pEnd),
+    count: v(`SELECT COUNT(*) v FROM ${T('Production Order')} WHERE docstatus=1 AND posting_date>=?`, m0) };
+  if (can('Delivery Order')) out.deliveries = {
+    cur: v(`SELECT COUNT(*) v FROM ${T('Delivery Order')} WHERE docstatus=1 AND posting_date>=?`, m0),
+    prev: v(`SELECT COUNT(*) v FROM ${T('Delivery Order')} WHERE docstatus=1 AND posting_date BETWEEN ? AND ?`, pm0, pEnd),
+    pending: v(`SELECT COUNT(*) v FROM ${T('Delivery Order')} WHERE docstatus=1 AND delivery_status!='Delivered'`) };
+  if (can('Fleet Expense')) out.fleet_exp = {
+    cur: v(`SELECT COALESCE(SUM(amount),0) v FROM ${T('Fleet Expense')} WHERE docstatus=1 AND posting_date>=?`, m0),
+    prev: v(`SELECT COALESCE(SUM(amount),0) v FROM ${T('Fleet Expense')} WHERE docstatus=1 AND posting_date BETWEEN ? AND ?`, pm0, pEnd),
+    pending: v(`SELECT COUNT(*) v FROM ${T('Fleet Expense')} WHERE docstatus=0`) };
+  if (can('Item')) {
+    const r = db.prepare(`SELECT i.item_type t, COALESCE(SUM(s.base_qty),0) q FROM sle s JOIN ${T('Item')} i ON i.name=s.item GROUP BY i.item_type`).all();
+    out.stock = { fg: C.r2((r.find(x => x.t === 'Finished Good') || {}).q || 0), rm: C.r2((r.find(x => x.t === 'Raw Material') || {}).q || 0) };
+  }
+  const src = [['Delivery Order', 'customer', 'total'], ['Production Order', 'bom', 'NULL'], ['Purchase Receipt', 'vendor', 'total'], ['Fleet Expense', 'fleet', 'amount'], ['Stock Transfer', 'purpose', 'NULL'], ['Partner Transaction', 'partner', 'amount']];
+  const parts = [];
+  for (const [dt, party, val] of src) if (u.perms[dt] && u.perms[dt].read) {
+    const of = C.ownFilter(u, dt);
+    parts.push(...db.prepare(`SELECT '${dt}' doctype, name, ${party} party, posting_date, docstatus, ${val} value, modified FROM ${T(dt)} WHERE 1=1 ${of.sql} ORDER BY modified DESC LIMIT 8`).all(...of.args));
+  }
+  const months = []; for (let i = 5; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); months.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`); }
+  const ser = (ok, sql) => ok ? Object.fromEntries(db.prepare(sql).all(months[0] + '-01').map(r => [r.m, C.r2(r.v)])) : null;
+  const sp = ser(can('Production Order'), `SELECT substr(posting_date,1,7) m, SUM(total_output) v FROM ${T('Production Order')} WHERE docstatus=1 AND posting_date>=? GROUP BY m`);
+  const sd = ser(can('Delivery Order'), `SELECT substr(posting_date,1,7) m, -SUM(base_qty) v FROM sle WHERE voucher_type='Delivery Order' AND posting_date>=? GROUP BY m`);
+  const se = ser(can('Fleet Expense'), `SELECT substr(posting_date,1,7) m, SUM(amount) v FROM ${T('Fleet Expense')} WHERE docstatus=1 AND posting_date>=? GROUP BY m`);
+  out.chart = { months, production: sp && months.map(m => sp[m] || 0), delivered: sd && months.map(m => sd[m] || 0), expense: se && months.map(m => se[m] || 0) };
+  if (u.is_admin) out.demo = Demo.status();
+  if (u.is_admin || u.allReports) {
+    const tb = Reports.trialBalance();
+    const g = {}; for (const r of tb) { const x = g[r.group] || (g[r.group] = { dr: 0, cr: 0 }); x.dr += r.debit || 0; x.cr += r.credit || 0; }
+    out.tb = { groups: g, stock: C.r2(tb.filter(r => r.account.startsWith('Stock in Hand')).reduce((s, r) => s + (r.debit || 0) - (r.credit || 0), 0)),
+      cash: C.r2(tb.filter(r => r.account === 'Cash / Bank').reduce((s, r) => s + (r.debit || 0) - (r.credit || 0), 0)),
+      income: C.r2((g.Income ? g.Income.cr - g.Income.dr : 0)), expense: C.r2((g.Expenses ? g.Expenses.dr - g.Expenses.cr : 0)),
+      total_dr: C.r2(tb.reduce((s, r) => s + (r.debit || 0), 0)), total_cr: C.r2(tb.reduce((s, r) => s + (r.credit || 0), 0)) };
+  }
+  out.recent = parts.sort((a, b) => String(b.modified).localeCompare(String(a.modified))).slice(0, 8).map(r => Object.assign({}, r, { status: C.statusOf(r.doctype, r) }));
+  return out;
+}));
+app.get('/api/counts', wrap(req => {
+  const out = {};
+  for (const dt of JSON.parse(req.query.dts || '[]')) {
+    if (!C.META[dt] || C.META[dt].child || !(req.user.perms[dt] && req.user.perms[dt].read)) continue;
+    const of = C.ownFilter(req.user, dt);
+    const r = C.db.prepare(`SELECT COUNT(*) t, SUM(CASE WHEN docstatus=0 THEN 1 ELSE 0 END) d FROM ${C.tbl(dt)} WHERE 1=1 ${of.sql}`).get(...of.args);
+    out[dt] = { total: r.t, draft: C.META[dt].submittable ? (r.d || 0) : 0 };
+  }
+  return out;
+}));
+
+/* ---------- files ---------- */
+const FDIR = path.join(C.DATA, 'files');
+app.post('/api/upload', wrap(req => {
+  const { name, data } = req.body || {};
+  const m = /^data:([\w/+.-]+);base64,(.*)$/s.exec(data || '');
+  if (!m) throw new C.UserError('Invalid file');
+  const ext = (path.extname(name || '').toLowerCase().replace('.', '') || m[1].split('/')[1] || 'bin').replace('jpeg', 'jpg');
+  if (!['png', 'jpg', 'gif', 'webp', 'pdf'].includes(ext)) throw new C.UserError('Only images (jpg/png) or PDF allowed');
+  const buf = Buffer.from(m[2], 'base64'); if (buf.length > 15 * 1048576) throw new C.UserError('File too large (max 15 MB)');
+  const fn = `${C.today()}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
+  fs.writeFileSync(path.join(FDIR, fn), buf);
+  return { url: '/files/' + fn };
+}));
+app.get('/files/:f', (req, res) => {
+  if (!auth(req)) return res.status(401).send('Login required');
+  const p = path.join(FDIR, path.basename(req.params.f));
+  if (!fs.existsSync(p)) return res.status(404).send('Not found');
+  res.sendFile(p);
+});
+
+/* ---------- reports ---------- */
+app.get('/api/report/:name', wrap(async (req, res) => {
+  const f = req.query.filters ? JSON.parse(req.query.filters) : {};
+  const out = Reports.run(req.user, req.params.name, f);
+  if (req.query.format !== 'xlsx') return out;
+  const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('Report');
+  const co = C.getSingle('company');
+  ws.addRow([co.company_name]).font = { bold: true, size: 14, color: { argb: 'FF1E7B4F' } };
+  ws.addRow([out.label]).font = { bold: true, size: 12 };
+  ws.addRow([Object.entries(f).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('   ')]);
+  ws.addRow([]);
+  const cols = out.columns.filter(c => c.t !== 'image');
+  const hr = ws.addRow(cols.map(c => c.l)); hr.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  hr.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E7B4F' } }; });
+  for (const r of out.rows) ws.addRow(cols.map(c => r[c.f] == null ? '' : r[c.f]));
+  if (out.totals) { const tr = ws.addRow(cols.map((c, i) => i === 0 ? 'Total' : (c.f in out.totals ? out.totals[c.f] : ''))); tr.font = { bold: true }; }
+  cols.forEach((c, i) => { ws.getColumn(i + 1).width = Math.max(10, Math.min(45, c.l.length + 4)); if (c.t === 'currency') ws.getColumn(i + 1).numFmt = '#,##0.00'; });
+  res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.set('Content-Disposition', `attachment; filename="${req.params.name}-${C.today()}.xlsx"`);
+  res.send(Buffer.from(await wb.xlsx.writeBuffer()));
+}));
+
+/* ---------- print (Excel templates) ---------- */
+app.get('/print/:dt/:name', async (req, res) => {
+  try {
+    const u = auth(req); if (!u) return res.redirect('/');
+    C.can(u, req.params.dt, 'read');
+    const d = C.getDoc(req.params.dt, req.params.name); C.checkOwn(u, req.params.dt, d);
+    res.type('html').send(await Print.render(req.params.dt, d, u));
+  } catch (e) { res.status(e.code && typeof e.code === 'number' ? e.code : 500).send('Error: ' + e.message); }
+});
+app.get('/api/templates', wrap(req => {
+  adminOnly(req.user);
+  const cl = Print.customList(); return Object.entries(C.META).filter(([, m]) => m.print).map(([k]) => ({ doctype: k, custom: cl.includes(k) }));
+}));
+app.get('/api/templates/:dt/download', wrap(async (req, res) => {
+  adminOnly(req.user);
+  const p = await Print.ensure(req.params.dt);
+  res.download(p, req.params.dt.replace(/ /g, '-') + '-template.xlsx');
+}));
+app.post('/api/templates/:dt', wrap(async req => {
+  adminOnly(req.user);
+  const m = /base64,(.*)$/s.exec(req.body.data || ''); if (!m) throw new C.UserError('Upload an .xlsx file');
+  const buf = Buffer.from(m[1], 'base64');
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf).catch(() => { throw new C.UserError('Not a valid .xlsx file'); });
+  fs.writeFileSync(Print.tplPath(req.params.dt), buf);
+  Print.markCustom(req.params.dt, true);
+  return { ok: 1 };
+}));
+app.post('/api/templates/:dt/reset', wrap(async req => { adminOnly(req.user); await Print.reset(req.params.dt); return { ok: 1 }; }));
+
+/* ---------- settings ---------- */
+app.get('/api/settings/company', wrap(() => C.getSingle('company')));
+app.put('/api/settings/company', wrap(req => { adminOnly(req.user); const v = Object.assign(C.getSingle('company'), req.body); C.setSingle('company', v); return v; }));
+app.get('/api/settings/backup', wrap(req => {
+  adminOnly(req.user);
+  const s = Backup.settings();
+  return Object.assign({}, s, { mega_password: s.mega_password ? '********' : '', gdrive_client_secret: s.gdrive_client_secret ? '********' : '', gdrive_refresh_token: s.gdrive_refresh_token ? 'connected' : '',
+    default_local_dir: path.join(C.DATA, 'backups'), log: C.getSingle('backup_log', { items: [] }).items, files: Backup.listLocal() });
+}));
+app.put('/api/settings/backup', wrap(req => {
+  adminOnly(req.user);
+  const s = Backup.settings();
+  for (const k of Object.keys(Backup.DEF)) if (k in req.body && !['last_backup', 'gdrive_refresh_token', 'gdrive_folder_id'].includes(k)) {
+    if ((k === 'mega_password' || k === 'gdrive_client_secret') && req.body[k] === '********') continue;
+    s[k] = req.body[k];
+  }
+  if (req.body.gdrive_disconnect) { s.gdrive_refresh_token = ''; s.gdrive_enabled = 0; s.gdrive_folder_id = ''; }
+  C.setSingle('backup', s); return { ok: 1 };
+}));
+app.post('/api/backup/run', wrap(async req => { adminOnly(req.user); return Backup.run(true); }));
+app.get('/api/backup/download/:f', wrap((req, res) => { adminOnly(req.user); res.download(Backup.localFile(req.params.f)); }));
+app.post('/api/backup/restore', wrap(req => {
+  adminOnly(req.user);
+  let buf;
+  if (req.body.file) buf = fs.readFileSync(Backup.localFile(req.body.file));
+  else { const m = /base64,(.*)$/s.exec(req.body.data || ''); if (!m) throw new C.UserError('Choose a backup .zip'); buf = Buffer.from(m[1], 'base64'); }
+  Backup.restore(buf); return { ok: 1 };
+}));
+const gRedirect = () => `http://localhost:${PORT}/api/backup/gdrive/callback`;
+app.get('/api/backup/gdrive/connect', wrap(req => {
+  adminOnly(req.user);
+  const s = Backup.settings(); if (!s.gdrive_client_id || !s.gdrive_client_secret) throw new C.UserError('Save Google Client ID and Client Secret first');
+  return { url: Backup.gAuthUrl(s, gRedirect()), redirect: gRedirect() };
+}));
+app.get('/api/backup/gdrive/callback', async (req, res) => {
+  try { await Backup.gCallback(req.query.code, gRedirect()); res.send('<h2 style="font-family:sans-serif;color:#1e7b4f">✅ Google Drive connected. You can close this tab.</h2><script>setTimeout(()=>location.href="/#/settings/backup",1500)</script>'); }
+  catch (e) { res.status(400).send('Google Drive connect failed: ' + e.message); }
+});
+app.get('/api/remote', wrap(req => { adminOnly(req.user); return Tunnel.status(); }));
+app.put('/api/remote', wrap(req => { adminOnly(req.user); return Tunnel.save(req.body || {}); }));
+let UPD = { t: 0, data: null };
+app.get('/api/update-check', wrap(async req => {
+  adminOnly(req.user);
+  if (UPD.data && Date.now() - UPD.t < 6 * 3600e3 && !req.query.force) return UPD.data;
+  const repo = require('./package.json').repository;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { 'User-Agent': 'GreenWarehouse', Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('GitHub ' + r.status);
+    const j = await r.json();
+    const latest = String(j.tag_name || '').replace(/^v/, '');
+    const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+    const asset = (j.assets || []).find(a => /\.exe$/i.test(a.name));
+    UPD = { t: Date.now(), data: { current: VERSION, latest, update: !!latest && cmp(latest, VERSION) > 0, url: asset ? asset.browser_download_url : j.html_url, page: j.html_url, notes: (j.body || '').slice(0, 1500) } };
+  } catch (e) { UPD = { t: Date.now(), data: { current: VERSION, latest: null, update: false, error: e.message } }; }
+  return UPD.data;
+}));
+app.get('/api/modules', wrap(req => C.modules()));
+app.put('/api/modules', wrap(req => {
+  adminOnly(req.user);
+  const m = {}; for (const k of Object.keys(C.MOD_DEF)) m[k] = req.body[k] ? 1 : 0;
+  if (m.purchase || m.manufacturing || m.delivery) m.inventory = 1;
+  if (!Object.values(m).some(Boolean)) throw new C.UserError('At least one module must stay on');
+  C.setSingle('modules', m); return C.modules();
+}));
+app.get('/api/demo', wrap(req => { adminOnly(req.user); return Demo.status(); }));
+app.post('/api/demo/load', wrap(req => { adminOnly(req.user); return Demo.load(req.body || {}); }));
+app.post('/api/demo/remove', wrap(req => { adminOnly(req.user); return Demo.remove(); }));
+app.get('/api/audit', wrap(req => { adminOnly(req.user); return C.db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 300').all(); }));
+
+/* ---------- static UI ---------- */
+app.use(require('compression')());
+const INDEX = () => fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8').replace(/\?v=[\w.]+/g, '?v=' + VERSION);
+app.get(['/', '/index.html'], (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(INDEX()));
+app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', setHeaders: (res, p) => res.set('Cache-Control', p.endsWith('.html') ? 'no-cache' : 'public, max-age=86400') }));
+app.get('/health', (req, res) => res.json({ ok: 1, version: VERSION }));
+
+process.on('uncaughtException', e => console.error('uncaught', e));
+process.on('unhandledRejection', e => console.error('unhandled', e));
+function lanUrls() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(`http://${a.address}:${PORT}`);
+  return out;
+}
+app.listen(PORT, '0.0.0.0', () => {
+  try { fs.writeFileSync(path.join(C.DATA, 'open.url'), `[InternetShortcut]\r\nURL=http://localhost:${PORT}/\r\n`); } catch (e) {}
+  console.log(`Green Warehouse Management ${VERSION} running: http://localhost:${PORT}  (LAN: ${lanUrls().join(', ')})  data: ${C.DATA}`);
+  Backup.start();
+  Tunnel.init(PORT);
+});

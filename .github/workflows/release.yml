@@ -1,0 +1,75 @@
+# Builds GreenWarehouse-Setup-<version>.exe on a Windows runner and publishes it as a GitHub Release.
+# Start it by pushing a tag:  git tag v1.4.1  ->  git push origin v1.4.1   (or Actions > Build Windows Setup > Run workflow)
+name: Build Windows Setup
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (e.g. 1.4.1)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = "${{ github.event.inputs.version }}"
+          if (-not $v) { $v = "${{ github.ref_name }}".TrimStart('v') }
+          "VER=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Building version $v"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Prepare app files
+        shell: pwsh
+        run: |
+          $d = "installer/dist"
+          New-Item -ItemType Directory -Force "$d/app","$d/node","$d/bin" | Out-Null
+          Copy-Item app/* "$d/app" -Recurse -Force
+          Push-Location "$d/app"
+          npm pkg set version="${{ steps.ver.outputs.VER }}"
+          npm ci --omit=dev --no-audit --no-fund
+          Remove-Item package-lock.json -ErrorAction SilentlyContinue
+          Pop-Location
+          Copy-Item (Get-Command node).Source "$d/node/GreenWarehouse-Server.exe"
+          Copy-Item installer/dist_readme.txt "$d/README.txt"
+          & "$d/node/GreenWarehouse-Server.exe" -e "const {DatabaseSync}=require('node:sqlite');console.log('node', process.version, 'sqlite ok')"
+
+      - name: Download Cloudflare Tunnel (cloudflared) for World Wide access
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile "installer/dist/bin/cloudflared.exe"
+          & "installer/dist/bin/cloudflared.exe" --version
+
+      - name: Build setup with NSIS
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          $mk = "C:\Program Files (x86)\NSIS\makensis.exe"
+          Push-Location installer
+          New-Item -ItemType Directory -Force out | Out-Null
+          & $mk /V2 "/DVER=${{ steps.ver.outputs.VER }}" launcher.nsi
+          & $mk /V2 "/DVER=${{ steps.ver.outputs.VER }}" setup.nsi
+          Pop-Location
+          Get-ChildItem installer/out
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.VER }}
+          name: Green Warehouse Management ${{ steps.ver.outputs.VER }}
+          files: installer/out/GreenWarehouse-Setup-${{ steps.ver.outputs.VER }}.exe
+          generate_release_notes: true
