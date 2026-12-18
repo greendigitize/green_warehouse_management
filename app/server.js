@@ -31,7 +31,9 @@ function auth(req) {
   const t = cookies(req).gsid; if (!t) return null;
   const s = C.db.prepare('SELECT * FROM sessions WHERE token=?').get(t);
   if (!s || s.expires < C.now()) return null;
-  return C.userInfo(s.username);
+  const u = C.userInfo(s.username);
+  if (u) u.token = t;
+  return u;
 }
 const wrap = fn => async (req, res) => {
   try {
@@ -74,12 +76,90 @@ app.get('/api/me', wrap(req => {
   return { user: u, meta, modules: C.modules(), reports: Reports.listReports(u), company: C.getSingle('company'), version: VERSION, lan: u.network ? lanUrls() : [] };
 }));
 app.post('/api/change-password', wrap(req => {
-  const { old_password, new_password } = req.body;
+  const { old_password, new_password, logout } = req.body;
   const h = C.value('User', req.user.username, 'password_hash');
   if (!C.checkPw(old_password || '', h)) throw new C.UserError('Old password is wrong');
-  if (!new_password || new_password.length < 4) throw new C.UserError('New password too short');
+  if (!new_password || new_password.length < 4) throw new C.UserError('New password too short (min 4)');
   C.db.prepare(`UPDATE ${C.tbl('User')} SET password_hash=? WHERE name=?`).run(C.hashPw(new_password), req.user.username);
-  return { ok: 1 };
+  const mode = logout || 'others';
+  if (mode === 'all') { if (!req.user.is_admin) throw new C.UserError('Only admin can logout all users', 403); C.db.prepare('DELETE FROM sessions').run(); }
+  else if (mode === 'me') C.db.prepare('DELETE FROM sessions WHERE username=?').run(req.user.username);
+  else C.db.prepare('DELETE FROM sessions WHERE username=? AND token<>?').run(req.user.username, req.user.token);
+  C.audit(req.user, 'Password changed (' + mode + ')', 'User', req.user.username);
+  return { ok: 1, logged_out: mode !== 'others' };
+}));
+
+/* ---------- password recovery: Shift+Ctrl+Alt+8187 on login + Recovery Key (stored on the server drive) ---------- */
+const KEYFILE = path.join(C.DATA, 'recovery-key.txt');
+function newRecoveryKey() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.randomBytes(20);
+  const k = Array.from(b, x => A[x % A.length]).join('').match(/.{5}/g).join('-');
+  fs.writeFileSync(KEYFILE, `GREEN WAREHOUSE MANAGEMENT - RECOVERY KEY\r\n\r\n${k}\r\n\r\nKeep this key safe. On the login page press Shift+Ctrl+Alt and type 8187 to reset a password with it.\r\n`);
+  return k;
+}
+function recoveryKey() {
+  try { const m = fs.readFileSync(KEYFILE, 'utf8').match(/[A-Z0-9]{5}(-[A-Z0-9]{5}){3}/); if (m) return m[0]; } catch (e) {}
+  return newRecoveryKey();
+}
+recoveryKey();
+const RTRY = {}, RTOK = {};
+app.post('/api/recover/verify', (req, res) => {
+  const ip = req.ip; const t = RTRY[ip] || { n: 0, t: 0 };
+  if (t.n >= 5 && Date.now() - t.t < 15 * 60e3) return res.status(429).json({ error: 'Too many wrong keys. Try again after 15 minutes.' });
+  const given = String((req.body || {}).key || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const real = recoveryKey().replace(/-/g, '');
+  const ok = given.length === real.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(real));
+  if (!ok) { RTRY[ip] = { n: t.n + 1, t: Date.now() }; return res.status(401).json({ error: `Wrong recovery key (${Math.max(0, 4 - t.n)} tries left)` }); }
+  delete RTRY[ip];
+  const tok = crypto.randomBytes(24).toString('hex'); RTOK[tok] = Date.now() + 10 * 60e3;
+  const users = C.db.prepare(`SELECT name, full_name, is_admin FROM ${C.tbl('User')} ORDER BY is_admin DESC, name`).all().map(r => ({ name: r.name, full_name: r.full_name, is_admin: r.is_admin }));
+  res.json({ token: tok, users });
+});
+app.post('/api/recover/reset', (req, res) => {
+  const { token, username, new_password, confirm } = req.body || {};
+  if (!token || !RTOK[token] || RTOK[token] < Date.now()) return res.status(401).json({ error: 'Recovery session expired. Enter the key again.' });
+  if (!new_password || String(new_password).length < 4) return res.status(400).json({ error: 'New password too short (min 4)' });
+  if (new_password !== confirm) return res.status(400).json({ error: 'New password and Confirm do not match' });
+  const u = String(username || 'admin');
+  if (!C.exists('User', u)) return res.status(404).json({ error: 'User not found' });
+  C.db.prepare(`UPDATE ${C.tbl('User')} SET password_hash=?, enabled=1 WHERE name=?`).run(C.hashPw(new_password), u);
+  C.db.prepare('DELETE FROM sessions WHERE username=?').run(u);
+  delete RTOK[token];
+  C.audit({ username: 'recovery-key' }, 'Password reset with recovery key', 'User', u);
+  res.json({ ok: 1 });
+});
+app.get('/api/settings/recovery', wrap(req => { adminOnly(req.user); return { key: recoveryKey(), file: KEYFILE }; }));
+app.post('/api/settings/recovery/new', wrap(req => { adminOnly(req.user); const k = newRecoveryKey(); C.audit(req.user, 'New recovery key', 'Settings', 'recovery'); return { key: k, file: KEYFILE }; }));
+app.get('/api/settings/recovery/download', wrap((req, res) => { adminOnly(req.user); recoveryKey(); res.download(KEYFILE, 'GreenWarehouse-recovery-key.txt'); }));
+
+/* ---------- reset data (admin, automatic backup first) ---------- */
+app.post('/api/reset-data', wrap(async req => {
+  adminOnly(req.user);
+  const { mode, confirm } = req.body || {};
+  const co = C.getSingle('company').company_name || '';
+  if (String(confirm || '').trim().toLowerCase() !== co.trim().toLowerCase()) throw new C.UserError(`Type the company name "${co}" exactly to confirm`);
+  const bk = await Backup.run(true);
+  const db = C.db;
+  if (mode === 'transactions') {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const dt of C.TX) { for (const f of C.META[dt].fields.filter(f => f.t === 'table')) db.prepare(`DELETE FROM ${C.tbl(f.o)} WHERE parenttype=?`).run(dt); db.prepare(`DELETE FROM ${C.tbl(dt)}`).run(); }
+      db.exec('DELETE FROM sle; DELETE FROM series; DELETE FROM demo_docs;');
+      db.prepare("DELETE FROM singles WHERE key='demo_info'").run();
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+  } else if (mode === 'all') {
+    const keep = {}; for (const k of ['company', 'backup', 'remote', 'tpl_custom']) { const r = db.prepare('SELECT value FROM singles WHERE key=?').get(k); if (r) keep[k] = r.value; }
+    const admin = db.prepare(`SELECT password_hash FROM ${C.tbl('User')} WHERE name='admin'`).get();
+    const tabs = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(r => r.name);
+    db.exec('BEGIN IMMEDIATE');
+    try { for (const t of tabs) if (t !== 'audit') db.exec(`DROP TABLE "${t}"`); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+    C.close(); C.open(); // recreates tables + default roles, warehouses, units, admin
+    for (const [k, v] of Object.entries(keep)) C.db.prepare('INSERT INTO singles(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, v);
+    if (admin) C.db.prepare(`UPDATE ${C.tbl('User')} SET password_hash=? WHERE name='admin'`).run(admin.password_hash);
+  } else throw new C.UserError('Choose what to reset');
+  C.audit(req.user, 'Reset data: ' + mode + ' (backup ' + bk.name + ')', 'Settings', 'reset');
+  return { ok: 1, backup: bk.name };
 }));
 
 /* ---------- documents ---------- */

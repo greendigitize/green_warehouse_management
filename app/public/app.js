@@ -54,7 +54,7 @@ const CATI = { Summary: 'chart', Item: 'tag', Warehouse: 'wh', Production: 'fact
 /* ---------------- api ---------------- */
 async function api(method, url, body) {
   const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
-  if (r.status === 401 && !url.includes('/api/login')) { ME = null; renderLogin(); throw new Error('Please login'); }
+  if (r.status === 401 && !url.includes('/api/login') && !url.includes('/api/recover')) { ME = null; renderLogin(); throw new Error('Please login'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || ('Error ' + r.status));
   return j;
@@ -84,7 +84,7 @@ const titleH = l => `${esc(short(l))}${sub(l) ? `<small class="h-sub">${esc(sub(
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60e3).toISOString().slice(0, 10);
 
 /* ---------------- shell: topbar + left sidebar (ERPNext style) + workpage ---------------- */
-const SETTINGS_LINKS = () => (ME.user.is_admin ? [['company', 'Company'], ['modules', 'Modules On / Off'], ['users', 'Users & Roles'], ['templates', 'Print Templates (Excel)'], ['backup', 'Backup'], ['demo', 'Demo Data'], ['audit', 'Audit Log']] : []).concat(ME.user.network ? [['network', 'Network: LAN + World Wide']] : []).concat(ME.user.is_admin ? [['updates', 'Updates']] : []).concat([['password', 'My Password']]);
+const SETTINGS_LINKS = () => (ME.user.is_admin ? [['company', 'Company'], ['modules', 'Modules On / Off'], ['users', 'Users & Roles'], ['templates', 'Print Templates (Excel)'], ['backup', 'Backup'], ['demo', 'Demo Data'], ['security', 'Security & Recovery Key'], ['reset', 'Reset Data'], ['audit', 'Audit Log']] : []).concat(ME.user.network ? [['network', 'Network: LAN + World Wide']] : []).concat(ME.user.is_admin ? [['updates', 'Updates']] : []).concat([['password', 'My Password']]);
 let OPEN = null, CUR = null; // expanded head, active route key
 function sideLinks(m) {
   if (m.k === 'Settings') return SETTINGS_LINKS().map(([k, l]) => ({ h: '#/settings/' + k, l, key: 'settings/' + k }));
@@ -197,9 +197,58 @@ function renderLogin() {
   <div class="fld"><label>Username</label><input class="inp" name="username" autocomplete="username" autofocus></div>
   <div class="fld"><label>Password</label><input class="inp" type="password" name="password" autocomplete="current-password"></div>
   <button class="btn p" style="width:100%;justify-content:center;padding:10px">Login</button></form></div>`;
+  bindRecovery();
   $('#lf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
     try { await api('POST', '/api/login', { username: f.get('username'), password: f.get('password') }); await boot(); } catch (x) { err(x); }
+  };
+}
+
+/* ---------------- password recovery (login page: hold Shift+Ctrl+Alt and type 8187) ---------------- */
+let RECBUF = '', RECT = 0, RECBOUND = false;
+function bindRecovery() {
+  if (RECBOUND) return; RECBOUND = true;
+  document.addEventListener('keydown', e => {
+    if (ME || !$('#lf')) return;
+    if (!(e.ctrlKey && e.altKey && e.shiftKey)) { RECBUF = ''; return; }
+    const d = (e.code || '').replace(/^(Digit|Numpad)/, '');
+    if (!/^\d$/.test(d)) return;
+    e.preventDefault();
+    if (Date.now() - RECT > 3000) RECBUF = '';
+    RECT = Date.now(); RECBUF = (RECBUF + d).slice(-4);
+    if (RECBUF === '8187') { RECBUF = ''; openRecovery(); }
+  });
+}
+function openRecovery() {
+  if ($('#recm')) return;
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'recm';
+  m.innerHTML = `<form class="lcard" id="recf" style="max-width:400px" autocomplete="off"><h1 style="font-size:19px;margin-top:0">🔐 Password Recovery</h1>
+    <p>Enter the Recovery Key. The admin finds it in Settings › Security, or on the server PC in <code>data\\recovery-key.txt</code>.</p>
+    <div id="rs1"><div class="fld"><label>Recovery Key</label><input class="inp" id="rkey" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="font-family:monospace;letter-spacing:1px"></div>
+    <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Verify Key</button><button type="button" class="btn" id="rcx">Cancel</button></div></div>
+    <div id="rs2" style="display:none"><div class="fld"><label>User</label><select class="inp" id="ruser"></select></div>
+    <div class="fld"><label>New Password</label><input class="inp" type="password" id="rnew" autocomplete="new-password"></div>
+    <div class="fld"><label>Confirm Password</label><input class="inp" type="password" id="rcon" autocomplete="new-password"></div>
+    <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Reset Password</button><button type="button" class="btn" id="rcx2">Cancel</button></div></div></form>`;
+  document.body.appendChild(m);
+  let tok = null;
+  const close = () => m.remove();
+  $('#rcx').onclick = close; $('#rcx2').onclick = close;
+  m.onclick = e => { if (e.target === m) close(); };
+  $('#rkey').focus();
+  $('#recf').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      if (!tok) {
+        const r = await api('POST', '/api/recover/verify', { key: $('#rkey').value });
+        tok = r.token; $('#ruser').innerHTML = r.users.map(u => `<option value="${esc(u.name)}">${esc(u.name)} · ${esc(u.full_name || '')}${u.is_admin ? ' (admin)' : ''}</option>`).join('');
+        $('#rs1').style.display = 'none'; $('#rs2').style.display = ''; $('#rnew').focus(); toast('Key accepted', 'ok');
+      } else {
+        await api('POST', '/api/recover/reset', { token: tok, username: $('#ruser').value, new_password: $('#rnew').value, confirm: $('#rcon').value });
+        toast('Password reset. Login with the new password.', 'ok'); close();
+        const u = $('#lf [name=username]'); if (u) { u.value = $('#ruser') ? '' : ''; }
+      }
+    } catch (x) { err(x); }
   };
 }
 
@@ -795,8 +844,47 @@ async function renderSettings(sec) {
         <p><a class="lnk" href="${esc(u.page || '#')}" target="_blank">All releases on GitHub ›</a></p></div>`;
     }
     if (sec === 'password') {
-      sp.innerHTML = `<div class="card" style="max-width:420px"><div class="fld"><label>Old password</label><input class="inp" type="password" id="op"></div><div class="fld" style="margin-top:10px"><label>New password</label><input class="inp" type="password" id="np"></div><p><button class="btn p" id="cp">Change Password</button></p></div>`;
-      $('#cp').onclick = async () => { try { await api('POST', '/api/change-password', { old_password: $('#op').value, new_password: $('#np').value }); toast('Password changed', 'ok'); $('#op').value = ''; $('#np').value = ''; } catch (e) { err(e); } };
+      sp.innerHTML = `<div class="card" style="max-width:520px"><div class="fld"><label>Old password</label><input class="inp" type="password" id="op"></div>
+        <div class="fld" style="margin-top:10px"><label>New password</label><input class="inp" type="password" id="np"></div>
+        <div class="fld" style="margin-top:10px"><label>Confirm new password</label><input class="inp" type="password" id="np2"></div>
+        <div class="fld" style="margin-top:14px"><label>After changing</label>
+          <label class="radio"><input type="radio" name="lo" value="others" checked> Logout my other devices (stay logged in here)</label>
+          <label class="radio"><input type="radio" name="lo" value="me"> Logout me everywhere (login again with new password)</label>
+          ${ME.user.is_admin ? '<label class="radio"><input type="radio" name="lo" value="all"> Logout ALL users (admin only)</label>' : ''}</div>
+        <p><button class="btn p" id="cp">Change Password</button></p></div>`;
+      $('#cp').onclick = async () => {
+        if ($('#np').value !== $('#np2').value) return err(new Error('New password and Confirm do not match'));
+        const lo = ($('input[name=lo]:checked', sp) || {}).value || 'others';
+        try { const r = await api('POST', '/api/change-password', { old_password: $('#op').value, new_password: $('#np').value, logout: lo }); toast('Password changed', 'ok');
+          if (r.logged_out) { ME = null; setTimeout(() => location.reload(), 900); } else { $('#op').value = $('#np').value = $('#np2').value = ''; } } catch (e) { err(e); }
+      };
+    }
+    if (sec === 'security') {
+      const k = await api('GET', '/api/settings/recovery');
+      sp.innerHTML = `<div class="card" style="max-width:760px"><h2 class="sec" style="margin-top:0">Recovery Key</h2>
+        <p>If a password is forgotten (also admin): on the <b>login page</b> hold <b>Shift + Ctrl + Alt</b> and type <b>8187</b>. A window asks for this key, then New and Confirm password.</p>
+        <div class="wwurl" style="background:#f9fafb;border-color:var(--bd)"><small style="color:var(--mu)">Your recovery key</small><code id="rk" style="font-size:18px;letter-spacing:1px;background:none;border:0">•••••-•••••-•••••-•••••</code>
+          <button class="btn sm" id="rks">Show</button><button class="btn sm" id="rkc">Copy</button><a class="btn sm" href="/api/settings/recovery/download">⬇ Save as .txt</a></div>
+        <p style="color:var(--mu);font-size:13px">Saved on the server drive: <code>${esc(k.file)}</code>. Write it on paper or keep the .txt on a USB. Anyone with this key can reset passwords.</p>
+        <p><button class="btn d" id="rkn">Generate new key</button> <span style="color:var(--mu);font-size:12.5px">(old key stops working)</span></p></div>`;
+      let key = k.key;
+      $('#rks').onclick = () => { const s = $('#rk').textContent.startsWith('•'); $('#rk').textContent = s ? key : '•••••-•••••-•••••-•••••'; $('#rks').textContent = s ? 'Hide' : 'Show'; };
+      $('#rkc').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(key); toast('Recovery key copied', 'ok'); };
+      $('#rkn').onclick = async () => { if (!confirm('Generate a new recovery key? The old key will stop working.')) return; const r = await api('POST', '/api/settings/recovery/new'); key = r.key; $('#rk').textContent = key; $('#rks').textContent = 'Hide'; toast('New recovery key created – save it now', 'ok'); };
+    }
+    if (sec === 'reset') {
+      sp.innerHTML = `<div class="card" style="max-width:760px"><div class="note" style="border-left-color:var(--red)">A <b>backup is made automatically</b> before reset (Settings › Backup can restore it).</div>
+        <label class="radio"><input type="radio" name="rm" value="transactions" checked> <b>Transactions only</b> – delete Goods Receipts, Transfers, Production, Deliveries, Fleet expenses, reimbursements, partner transactions and all stock. Items, warehouses, vendors, customers, fleets, drivers, users and settings stay.</label>
+        <label class="radio"><input type="radio" name="rm" value="all"> <b>Everything</b> – brand new company: all data, users and roles are deleted. Only <b>admin</b> stays (same password). Company profile, backup and network settings are kept.</label>
+        <div class="fld" style="margin-top:14px;max-width:420px"><label>Type the company name to confirm: <b>${esc(ME.company.company_name)}</b></label><input class="inp" id="rcf" autocomplete="off"></div>
+        <p><button class="btn d" id="rgo">Reset Data</button></p></div>`;
+      $('#rgo').onclick = async e => {
+        const mode = $('input[name=rm]:checked', sp).value;
+        if (!confirm(mode === 'all' ? 'Delete EVERYTHING and start a new company?' : 'Delete all transactions and stock?')) return;
+        e.target.disabled = true; e.target.textContent = 'Backing up and resetting…';
+        try { const r = await api('POST', '/api/reset-data', { mode, confirm: $('#rcf').value }); toast('Reset done. Backup: ' + r.backup, 'ok'); setTimeout(() => { location.hash = '#/'; location.reload(); }, 1200); }
+        catch (x) { err(x); e.target.disabled = false; e.target.textContent = 'Reset Data'; }
+      };
     }
   } catch (e) { sp.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
 }

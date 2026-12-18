@@ -242,3 +242,6 @@ select.inp:disabled{background-color:#f9fafb;cursor:default}
 .child .caret{width:22px;height:22px;right:3px}
 .tbl tr.rw-pos td{color:#15803d;font-weight:700;font-size:15px;background:#f0fdf4}.tbl tr.rw-neg td{color:var(--red);font-weight:700;font-size:15px;background:#fef2f2}
 input[type=number].inp{text-align:left}
+
+.radio{display:flex;gap:9px;align-items:flex-start;padding:7px 0;font-size:13.5px;color:var(--tx2);cursor:pointer}.radio input{margin-top:3px;accent-color:#111827}
+.modal .lcard p{color:var(--mu);font-size:13px}

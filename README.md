@@ -87,6 +87,9 @@ It installs with **one click on Windows**, keeps everything in one folder on dri
 - "Only own records" option, for example for drivers
 - Restrict users to selected warehouses
 - Audit log of every create, update, approve, cancel and delete
+- Forgotten password: on the login page press Shift + Ctrl + Alt and type 8187, then enter the Recovery Key (saved on the server drive)
+- On password change, choose to log out other devices, yourself, or all users
+- Reset Data (transactions only, or everything) with an automatic backup first
 
 **Printing**
 - Every printable document uses an **Excel (.xlsx) template**. Download it, design it in Excel (logo, colours, fonts, borders, merged cells) and upload it again

@@ -379,6 +379,8 @@ function save(user, doctype, doc, existingName) {
       (doc[f.f] || []).forEach((r, i) => writeRow(f.o, Object.assign({}, r, { parent: name, parenttype: doctype, parentfield: f.f, idx: i + 1 }),
         ['parent', 'parenttype', 'parentfield', 'idx'].concat(colsOf(f.o).map(x => x.f))));
     }
+    // password set by admin: that user's open logins are closed (current login of the editor is kept)
+    if (doctype === 'User' && old && doc.new_password) db.prepare('DELETE FROM sessions WHERE username=? AND token<>?').run(name, user.token || '');
     audit(user, old ? 'Update' : 'Create', doctype, name);
     return getDoc(doctype, name);
   });
