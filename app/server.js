@@ -212,21 +212,31 @@ app.get('/api/dashboard', wrap(req => {
   const d = new Date(); const m0 = C.today().slice(0, 7) + '-01';
   const p = new Date(d.getFullYear(), d.getMonth() - 1, 1); const pm0 = `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, '0')}-01`;
   const pEnd = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 0)).toISOString().slice(0, 10);
-  if (can('Production Order')) out.production = {
-    cur: v(`SELECT COALESCE(SUM(total_output),0) v FROM ${T('Production Order')} WHERE docstatus=1 AND posting_date>=?`, m0),
-    prev: v(`SELECT COALESCE(SUM(total_output),0) v FROM ${T('Production Order')} WHERE docstatus=1 AND posting_date BETWEEN ? AND ?`, pm0, pEnd),
-    count: v(`SELECT COUNT(*) v FROM ${T('Production Order')} WHERE docstatus=1 AND posting_date>=?`, m0) };
-  if (can('Delivery Order')) out.deliveries = {
-    cur: v(`SELECT COUNT(*) v FROM ${T('Delivery Order')} WHERE docstatus=1 AND posting_date>=?`, m0),
-    prev: v(`SELECT COUNT(*) v FROM ${T('Delivery Order')} WHERE docstatus=1 AND posting_date BETWEEN ? AND ?`, pm0, pEnd),
-    pending: v(`SELECT COUNT(*) v FROM ${T('Delivery Order')} WHERE docstatus=1 AND delivery_status!='Delivered'`) };
-  if (can('Fleet Expense')) out.fleet_exp = {
-    cur: v(`SELECT COALESCE(SUM(amount),0) v FROM ${T('Fleet Expense')} WHERE docstatus=1 AND posting_date>=?`, m0),
-    prev: v(`SELECT COALESCE(SUM(amount),0) v FROM ${T('Fleet Expense')} WHERE docstatus=1 AND posting_date BETWEEN ? AND ?`, pm0, pEnd),
-    pending: v(`SELECT COUNT(*) v FROM ${T('Fleet Expense')} WHERE docstatus=0`) };
+  const M = C.modules(); const prices = !!M.prices;
+  out.level = M.manufacturing ? 3 : (M.purchase ? 2 : 1); out.prices = prices;
+  const mon = (sql, ...a) => ({ cur: v(sql + ' AND posting_date>=?', ...a, m0), prev: v(sql + ' AND posting_date BETWEEN ? AND ?', ...a, pm0, pEnd) });
+  if (can('Production Order')) out.production = Object.assign(mon(`SELECT COALESCE(SUM(total_output),0) v FROM ${T('Production Order')} WHERE docstatus=1`),
+    { count: v(`SELECT COUNT(*) v FROM ${T('Production Order')} WHERE docstatus=1 AND posting_date>=?`, m0), scrap: v(`SELECT COALESCE(SUM(scrap_qty),0) v FROM ${T('Production Order')} WHERE docstatus=1 AND posting_date>=?`, m0) });
+  if (can('Purchase Receipt')) out.receipts = Object.assign(mon(`SELECT COUNT(*) v FROM ${T('Purchase Receipt')} WHERE docstatus=1`),
+    { qty: v(`SELECT COALESCE(SUM(base_qty),0) v FROM sle WHERE voucher_type='Purchase Receipt' AND posting_date>=?`, m0) });
+  if (can('Delivery Order')) out.deliveries = Object.assign(mon(`SELECT COUNT(*) v FROM ${T('Delivery Order')} WHERE docstatus=1`),
+    { pending: v(`SELECT COUNT(*) v FROM ${T('Delivery Order')} WHERE docstatus=1 AND delivery_status!='Delivered'`),
+      hired: v(`SELECT COUNT(*) v FROM ${T('Delivery Order')} WHERE docstatus=1 AND transport_type='Hired Vehicle' AND posting_date>=?`, m0) });
+  if (can('Fleet Expense')) out.fleet_exp = Object.assign(mon(`SELECT COALESCE(SUM(amount),0) v FROM ${T('Fleet Expense')} WHERE docstatus=1`),
+    { pending: v(`SELECT COUNT(*) v FROM ${T('Fleet Expense')} WHERE docstatus=0`) });
+  if (can('Stock Transfer')) out.transfers = Object.assign(mon(`SELECT COUNT(*) v FROM ${T('Stock Transfer')} WHERE docstatus=1`),
+    { adjust: v(`SELECT COUNT(*) v FROM ${T('Stock Adjustment')} WHERE docstatus=1 AND posting_date>=?`, m0) });
   if (can('Item')) {
-    const r = db.prepare(`SELECT i.item_type t, COALESCE(SUM(s.base_qty),0) q FROM sle s JOIN ${T('Item')} i ON i.name=s.item GROUP BY i.item_type`).all();
-    out.stock = { fg: C.r2((r.find(x => x.t === 'Finished Good') || {}).q || 0), rm: C.r2((r.find(x => x.t === 'Raw Material') || {}).q || 0) };
+    const wf = u.is_admin || !(u.warehouses || []).length ? '' : ` AND s.warehouse IN (${u.warehouses.map(() => '?').join(',')})`, wa = wf ? u.warehouses : [];
+    const r = db.prepare(`SELECT i.item_type t, COALESCE(SUM(s.base_qty),0) q, COALESCE(SUM(s.base_qty*s.rate),0) val FROM sle s JOIN ${T('Item')} i ON i.name=s.item WHERE 1=1${wf} GROUP BY i.item_type`).all(...wa);
+    const g = t => r.find(x => x.t === t) || {};
+    const items = db.prepare(`SELECT s.item, SUM(s.base_qty) q, MAX(i.reorder_level) rl FROM sle s JOIN ${T('Item')} i ON i.name=s.item WHERE 1=1${wf} GROUP BY s.item`).all(...wa);
+    out.stock = { fg: C.r2(g('Finished Good').q || 0), rm: C.r2(g('Raw Material').q || 0), scrap: C.r2(g('Scrap / Recycle').q || 0),
+      value: prices ? C.r2(r.reduce((x, y) => x + y.val, 0)) : null, in_stock: items.filter(x => x.q > 0.0001).length,
+      total_items: v(`SELECT COUNT(*) v FROM ${T('Item')}`), reorder: items.filter(x => x.rl > 0 && x.q < x.rl).length };
+    // stock by warehouse (side panel; replaces the trial balance card — that stays in Reports)
+    out.by_wh = db.prepare(`SELECT s.warehouse w, w.warehouse_type t, SUM(s.base_qty) q, SUM(s.base_qty*s.rate) val FROM sle s LEFT JOIN ${T('Warehouse')} w ON w.name=s.warehouse WHERE 1=1${wf} GROUP BY s.warehouse HAVING ABS(q)>0.0001 ORDER BY ${prices ? 'val' : 'q'} DESC`).all(...wa)
+      .map(x => ({ w: x.w, t: x.t || '', q: C.r2(x.q), val: prices ? C.r2(x.val) : null }));
   }
   const src = [['Delivery Order', 'customer', 'total'], ['Production Order', 'bom', 'NULL'], ['Purchase Receipt', 'vendor', 'total'], ['Fleet Expense', 'fleet', 'amount'], ['Stock Transfer', 'purpose', 'NULL'], ['Partner Transaction', 'partner', 'amount']];
   const parts = [];
@@ -236,19 +246,20 @@ app.get('/api/dashboard', wrap(req => {
   }
   const months = []; for (let i = 5; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); months.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`); }
   const ser = (ok, sql) => ok ? Object.fromEntries(db.prepare(sql).all(months[0] + '-01').map(r => [r.m, C.r2(r.v)])) : null;
-  const sp = ser(can('Production Order'), `SELECT substr(posting_date,1,7) m, SUM(total_output) v FROM ${T('Production Order')} WHERE docstatus=1 AND posting_date>=? GROUP BY m`);
-  const sd = ser(can('Delivery Order'), `SELECT substr(posting_date,1,7) m, -SUM(base_qty) v FROM sle WHERE voucher_type='Delivery Order' AND posting_date>=? GROUP BY m`);
-  const se = ser(can('Fleet Expense'), `SELECT substr(posting_date,1,7) m, SUM(amount) v FROM ${T('Fleet Expense')} WHERE docstatus=1 AND posting_date>=? GROUP BY m`);
-  out.chart = { months, production: sp && months.map(m => sp[m] || 0), delivered: sd && months.map(m => sd[m] || 0), expense: se && months.map(m => se[m] || 0) };
-  if (u.is_admin) out.demo = Demo.status();
-  if (u.is_admin || u.allReports) {
-    const tb = Reports.trialBalance();
-    const g = {}; for (const r of tb) { const x = g[r.group] || (g[r.group] = { dr: 0, cr: 0 }); x.dr += r.debit || 0; x.cr += r.credit || 0; }
-    out.tb = { groups: g, stock: C.r2(tb.filter(r => r.account.startsWith('Stock in Hand')).reduce((s, r) => s + (r.debit || 0) - (r.credit || 0), 0)),
-      cash: C.r2(tb.filter(r => r.account === 'Cash / Bank').reduce((s, r) => s + (r.debit || 0) - (r.credit || 0), 0)),
-      income: C.r2((g.Income ? g.Income.cr - g.Income.dr : 0)), expense: C.r2((g.Expenses ? g.Expenses.dr - g.Expenses.cr : 0)),
-      total_dr: C.r2(tb.reduce((s, r) => s + (r.debit || 0), 0)), total_cr: C.r2(tb.reduce((s, r) => s + (r.credit || 0), 0)) };
+  const sleSer = (cond, sign) => ser(can('Item'), `SELECT substr(posting_date,1,7) m, ${sign}SUM(base_qty) v FROM sle WHERE ${cond} AND posting_date>=? GROUP BY m`);
+  const series = [];
+  const add = (k, l, c, data) => { if (data) series.push({ k, l, c, data: months.map(m => data[m] || 0) }); };
+  if (out.level === 1) {
+    add('in', 'Stock In', '#10b981', sleSer("base_qty>0 AND voucher_type<>'Stock Transfer'", ''));
+    add('out', 'Stock Out', '#111827', sleSer("base_qty<0 AND voucher_type<>'Stock Transfer'", '-'));
+  } else {
+    add('rec', 'Received', '#3b82f6', can('Purchase Receipt') && sleSer("voucher_type='Purchase Receipt'", ''));
+    if (out.level === 3) add('prod', 'Produced', '#10b981', ser(can('Production Order'), `SELECT substr(posting_date,1,7) m, SUM(total_output) v FROM ${T('Production Order')} WHERE docstatus=1 AND posting_date>=? GROUP BY m`));
+    add('del', 'Delivered', '#111827', can('Delivery Order') && sleSer("voucher_type='Delivery Order'", '-'));
   }
+  const se = M.fleet ? ser(can('Fleet Expense'), `SELECT substr(posting_date,1,7) m, SUM(amount) v FROM ${T('Fleet Expense')} WHERE docstatus=1 AND posting_date>=? GROUP BY m`) : null;
+  out.chart = { months, title: ['', 'Stock In vs Stock Out', 'Received vs Delivered', 'Received · Produced · Delivered'][out.level], series, expense: se && months.map(m => se[m] || 0) };
+  if (u.is_admin) out.demo = Demo.status();
   out.recent = parts.sort((a, b) => String(b.modified).localeCompare(String(a.modified))).slice(0, 8).map(r => Object.assign({}, r, { status: C.statusOf(r.doctype, r) }));
   return out;
 }));

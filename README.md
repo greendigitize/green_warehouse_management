@@ -42,6 +42,12 @@ It installs with **one click on Windows**, keeps everything in one folder on dri
 - On a fresh install the setup wizard asks: set up my company (single company, currency, modules, warehouses — nothing else is added) or explore with demo data
 - Re-installing or upgrading on existing data skips the wizard and simply continues with your data
 
+**Dashboard (follows the module level, like Odoo)**
+- Level 1: Stock In vs Stock Out chart; cards for items in stock, finished / raw stock, re-order alerts, transfers
+- Level 2: Received vs Delivered chart + fleet expenses trend; cards for goods received, deliveries, fleet expenses, stock value
+- Level 3: Received · Produced · Delivered chart; cards for production, deliveries, fleet expenses, finished stock
+- Stock by Warehouse panel (value or quantity) and Recent Activity on every level; the Trial Balance stays in Reports
+
 **Module levels**
 - Level 1 · Inventory alone: only inventory records
 - Level 2 · Receiving + Delivery + Fleet (they always work together)
@@ -83,7 +89,7 @@ It installs with **one click on Windows**, keeps everything in one folder on dri
 - Service-due alerts by KM (oil change and filter intervals)
 
 **Reports** (Summary, Item, Warehouse, Production, Driver, Fleet), with Excel export and print / PDF
-- Trial Balance (all business in debit / credit) and Profit & Loss Summary, also shown as a chart on the dashboard
+- Trial Balance (all business in debit / credit) and Profit & Loss Summary (Reports menu)
 - Stock Balance in single unit or multi-unit (packages breakdown)
 - Stock Ledger, Item Movement Summary, Re-order Alert
 - Warehouse Summary and Warehouse Transactions

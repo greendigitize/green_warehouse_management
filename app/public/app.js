@@ -258,9 +258,11 @@ function openRecovery() {
 }
 
 /* ---------------- home (KPI cards) ---------------- */
+const MODKEY = { Purchase: 'purchase', Manufacturing: 'manufacturing', Sales: 'delivery', Fleet: 'fleet' };
 function modVisible(m) {
   if (m.k === 'Reports') return ME.reports.length > 0;
   if (m.k === 'Settings') return true;
+  if (MODKEY[m.k] && ME.modules && !+ME.modules[MODKEY[m.k]]) return false; // module level off → head hidden
   return m.dts.some(d => meta(d) && perm(d, 'read'));
 }
 const KIC = { prod: 'factory', del: 'deliver', exp: 'oil', stock: 'box' };
@@ -273,21 +275,21 @@ function kpiCard(k) {
    <div class="kf"><span>${esc(k.f)}</span><b>${esc(k.fv)}</b></div><div class="notch" style="color:${k.c};background:${k.c}"></div></a>`;
 }
 function chartSvg(c) {
-  const ser = [['production', 'Produced', '#10b981'], ['delivered', 'Delivered', '#111827']].filter(x => c[x[0]]);
+  const ser = c.series || [];
   if (!ser.length) return '';
   const W = 640, H = 200, L = 46, B = 26, n = c.months.length;
-  const mx = Math.max(1, ...ser.flatMap(x => c[x[0]])); const nice = Math.pow(10, Math.floor(Math.log10(mx))); const top = Math.ceil(mx / nice) * nice;
+  const mx = Math.max(1, ...ser.flatMap(x => x.data)); const nice = Math.pow(10, Math.floor(Math.log10(mx))); const top = Math.ceil(mx / nice) * nice;
   const gw = (W - L - 8) / n, bw = Math.min(22, (gw - 14) / ser.length);
   let g = '';
   for (let i = 0; i <= 4; i++) { const y = 8 + (H - B - 8) * i / 4; g += `<line x1="${L}" x2="${W - 4}" y1="${y}" y2="${y}" stroke="#f1f2f4"/><text x="${L - 8}" y="${y + 4}" text-anchor="end">${fmt(top * (1 - i / 4), 'float')}</text>`; }
   c.months.forEach((m, i) => {
     const x0 = L + gw * i + (gw - bw * ser.length - 4 * (ser.length - 1)) / 2;
-    ser.forEach((s2, j) => { const v = c[s2[0]][i]; const h = (H - B - 8) * v / top; g += `<rect x="${x0 + j * (bw + 4)}" y="${H - B - h}" width="${bw}" height="${Math.max(h, 0)}" rx="3" fill="${s2[2]}"><title>${s2[1]} ${m}: ${fmt(v, 'float')}</title></rect>`; });
+    ser.forEach((s2, j) => { const v = s2.data[i]; const h = (H - B - 8) * v / top; g += `<rect x="${x0 + j * (bw + 4)}" y="${H - B - h}" width="${bw}" height="${Math.max(h, 0)}" rx="3" fill="${s2.c}"><title>${s2.l} ${m}: ${fmt(v, 'float')}</title></rect>`; });
     g += `<text x="${L + gw * i + gw / 2}" y="${H - 6}" text-anchor="middle">${new Date(m + '-01').toLocaleString('en', { month: 'short' })}</text>`;
   });
   const exp = c.expense ? c.expense.reduce((a, b) => a + b, 0) : null;
-  return `<div class="panel chartp"><div class="panel-h"><div><b>Production vs Deliveries</b><small>Last 6 months · base unit</small></div><div class="legend">${ser.map(x => `<span><i style="background:${x[2]}"></i>${x[1]}</span>`).join('')}</div></div>
-    <div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="bars">${g}</svg>
+  return `<div class="panel chartp"><div class="panel-h"><div><b>${esc(c.title)}</b><small>Last 6 months · base unit</small></div><div class="legend">${ser.map(x => `<span><i style="background:${x.c}"></i>${x.l}</span>`).join('')}</div></div>
+    <div class="chart-wrap${c.expense ? '' : ' solo'}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="bars">${g}</svg>
     ${c.expense ? `<div class="mini"><small>Fleet expenses · 6 months</small><b>${fmt(exp, 'currency')} <em>${esc(cur())}</em></b>${spark(c.expense)}<div class="mm">${c.months.map((m, i) => `<span>${new Date(m + '-01').toLocaleString('en', { month: 'short' })}<b>${fmt(c.expense[i], 'int')}</b></span>`).join('')}</div></div>` : ''}</div></div>`;
 }
 function spark(a) {
@@ -295,14 +297,14 @@ function spark(a) {
   const pts = a.map((v, i) => `${(W * i / (a.length - 1)).toFixed(1)},${(H - 4 - (H - 8) * v / mx).toFixed(1)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" class="spark"><polyline points="${pts}" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><polyline points="0,${H} ${pts} ${W},${H}" fill="rgba(245,158,11,.08)" stroke="none"/></svg>`;
 }
-function tbPanel(t) {
-  const G = [['Assets', '#10b981'], ['Liabilities', '#f59e0b'], ['Equity', '#6366f1'], ['Income', '#06b6d4'], ['Expenses', '#ef4444']];
-  const bal = g => { const x = t.groups[g]; return x ? Math.abs(x.dr - x.cr) : 0; };
-  const mx = Math.max(1, ...G.map(([g]) => bal(g)));
-  const net = t.income - t.expense;
-  return `<a class="panel tbpanel" href="#/report/trial_balance"><div class="panel-h"><div><b>Trial Balance</b><small>All business till today · ${t.total_dr === t.total_cr ? '✔ balanced' : 'check'}</small></div><span class="lnk" style="font-size:12.5px">Open ›</span></div>
-   <div class="tbrows">${G.map(([g, c]) => `<div class="tbr"><span>${g}</span><div class="tbb"><i style="width:${(bal(g) / mx * 100).toFixed(1)}%;background:${c}"></i></div><b>${fmt(bal(g), 'currency')}</b></div>`).join('')}</div>
-   <div class="tbk"><div><small>Net profit</small><b class="${net < 0 ? 'neg' : 'pos'}">${fmt(net, 'currency')}</b></div><div><small>Stock value</small><b>${fmt(t.stock, 'currency')}</b></div><div><small>Cash / Bank</small><b>${fmt(t.cash, 'currency')}</b></div></div></a>`;
+// stock by warehouse (replaces the trial balance card; the trial balance stays in Reports)
+function whPanel(rows, prices, st) {
+  const TC = { 'Raw Material': '#3b82f6', Production: '#f59e0b', 'Finished Goods': '#10b981', 'Scrap / Recycle': '#ef4444' };
+  const val = r => prices ? r.val : r.q;
+  const top = rows.slice(0, 7), mx = Math.max(1, ...top.map(r => Math.abs(val(r))));
+  return `<a class="panel tbpanel" href="#/report/warehouse_summary"><div class="panel-h"><div><b>Stock by Warehouse</b><small>${prices ? 'Stock value' : 'Quantity in base unit'} · today</small></div><span class="lnk" style="font-size:12.5px">Open ›</span></div>
+   <div class="tbrows">${top.length ? top.map(r => `<div class="tbr"><span title="${esc(r.t)}">${esc(r.w)}</span><div class="tbb"><i style="width:${(Math.abs(val(r)) / mx * 100).toFixed(1)}%;background:${TC[r.t] || '#6366f1'}"></i></div><b>${fmt(val(r), prices ? 'currency' : 'float')}</b></div>`).join('') : '<div class="empty">No stock yet.</div>'}</div>
+   <div class="tbk"><div><small>${prices ? 'Stock value' : 'Items in stock'}</small><b>${prices ? fmt(st.value, 'currency') : fmt(st.in_stock, 'int')}</b></div><div><small>Re-order alerts</small><b class="${st.reorder ? 'neg' : ''}">${fmt(st.reorder, 'int')}</b></div><div><small>Warehouses</small><b>${rows.length}</b></div></div></a>`;
 }
 async function renderHome() {
   const u = ME.user;
@@ -319,14 +321,27 @@ async function renderHome() {
       ? `<div class="notice"><span>🧪 <b>Demo mode (read-only)</b> — company "${esc(d.demo.info.company || '')}". Explore every screen and report. To start real work remove the demo; setup then opens for your own company.</span><a class="btn sm" href="#/settings/demo">Remove demo</a></div>`
       : (!d.demo.total_transactions ? `<div class="notice"><span>👋 <b>New company.</b> Want to explore with sample data first? Choose the company and load demo data — remove it later from Settings.</span><a class="btn sm p" href="#/settings/demo">Load demo data</a></div>` : '');
     if (d.chart) $('#chart').innerHTML = chartSvg(d.chart);
-    if (d.tb) $('#tbp').innerHTML = tbPanel(d.tb); else $('#tbp').remove();
+    if (d.by_wh && d.stock) $('#tbp').innerHTML = whPanel(d.by_wh, d.prices, d.stock); else $('#tbp').remove();
+    if (!d.chart || !d.chart.series.length) $('#chart').remove();
     const chg = (a, b) => b ? Math.round((a - b) / b * 100) : (a ? 100 : 0);
     const sgn = n => (n > 0 ? '+' : '') + n + '%';
-    const K = [];
-    if (d.production) K.push({ i: 'factory', c: '#10b981', l: 'Production this month', v: fmt(d.production.cur, 'float'), u: 'base', ring: chg(d.production.cur, d.production.prev), rl: sgn(chg(d.production.cur, d.production.prev)), f: 'Production orders', fv: d.production.count, h: '#/report/production' });
-    if (d.deliveries) K.push({ i: 'deliver', c: '#06b6d4', l: 'Deliveries this month', v: fmt(d.deliveries.cur, 'int'), u: 'trips', ring: chg(d.deliveries.cur, d.deliveries.prev), rl: sgn(chg(d.deliveries.cur, d.deliveries.prev)), f: 'Not delivered yet', fv: d.deliveries.pending, h: '#/list/Delivery%20Order' });
-    if (d.fleet_exp) K.push({ i: 'oil', c: '#f59e0b', l: 'Fleet expenses this month', v: fmt(d.fleet_exp.cur, 'currency'), u: cur(), ring: chg(d.fleet_exp.cur, d.fleet_exp.prev), rl: sgn(chg(d.fleet_exp.cur, d.fleet_exp.prev)), f: 'Waiting approval', fv: d.fleet_exp.pending, h: '#/report/fleet_expenses' });
-    if (d.stock) { const tot = d.stock.fg + d.stock.rm; const sh = tot ? Math.round(d.stock.fg / tot * 100) : 0; K.push({ i: 'box', c: '#6366f1', l: 'Finished goods stock', v: fmt(d.stock.fg, 'float'), u: 'base', ring: sh, rl: sh + '%', f: 'Raw material stock', fv: fmt(d.stock.rm, 'float'), h: '#/report/stock_balance' }); }
+    const K = [], st = d.stock;
+    const card = {
+      prod: () => d.production && { i: 'factory', c: '#10b981', l: 'Production this month', v: fmt(d.production.cur, 'float'), u: 'base', ring: chg(d.production.cur, d.production.prev), rl: sgn(chg(d.production.cur, d.production.prev)), f: 'Scrap to recycle', fv: fmt(d.production.scrap, 'float'), h: '#/report/production' },
+      rec: () => d.receipts && { i: 'cart', c: '#3b82f6', l: 'Goods received this month', v: fmt(d.receipts.cur, 'int'), u: 'receipts', ring: chg(d.receipts.cur, d.receipts.prev), rl: sgn(chg(d.receipts.cur, d.receipts.prev)), f: 'Quantity received (base)', fv: fmt(d.receipts.qty, 'float'), h: '#/list/Purchase%20Receipt' },
+      del: () => d.deliveries && { i: 'deliver', c: '#06b6d4', l: 'Deliveries this month', v: fmt(d.deliveries.cur, 'int'), u: 'trips', ring: chg(d.deliveries.cur, d.deliveries.prev), rl: sgn(chg(d.deliveries.cur, d.deliveries.prev)), f: 'Not delivered yet', fv: d.deliveries.pending, h: '#/list/Delivery%20Order' },
+      exp: () => d.fleet_exp && { i: 'oil', c: '#f59e0b', l: 'Fleet expenses this month', v: fmt(d.fleet_exp.cur, 'currency'), u: cur(), ring: chg(d.fleet_exp.cur, d.fleet_exp.prev), rl: sgn(chg(d.fleet_exp.cur, d.fleet_exp.prev)), f: 'Waiting approval', fv: d.fleet_exp.pending, h: '#/report/fleet_expenses' },
+      fg: () => st && (() => { const tot = st.fg + st.rm; const sh = tot ? Math.round(st.fg / tot * 100) : 0; return { i: 'box', c: '#6366f1', l: 'Finished goods stock', v: fmt(st.fg, 'float'), u: 'base', ring: sh, rl: sh + '%', f: 'Raw material stock', fv: fmt(st.rm, 'float'), h: '#/report/stock_balance' }; })(),
+      stock: () => st && (d.prices
+        ? { i: 'money', c: '#6366f1', l: 'Stock value', v: fmt(st.value, 'currency'), u: cur(), ring: st.total_items ? Math.round(st.in_stock / st.total_items * 100) : 0, rl: (st.total_items ? Math.round(st.in_stock / st.total_items * 100) : 0) + '%', f: 'Items in stock', fv: `${st.in_stock} / ${st.total_items}`, h: '#/report/stock_balance' }
+        : { i: 'box', c: '#6366f1', l: 'Items in stock', v: fmt(st.in_stock, 'int'), u: 'of ' + st.total_items, ring: st.total_items ? Math.round(st.in_stock / st.total_items * 100) : 0, rl: (st.total_items ? Math.round(st.in_stock / st.total_items * 100) : 0) + '%', f: 'Total quantity (base)', fv: fmt(st.fg + st.rm + st.scrap, 'float'), h: '#/report/stock_balance' }),
+      items: () => st && { i: 'box', c: '#10b981', l: 'Items in stock', v: fmt(st.in_stock, 'int'), u: 'of ' + st.total_items, ring: st.total_items ? Math.round(st.in_stock / st.total_items * 100) : 0, rl: (st.total_items ? Math.round(st.in_stock / st.total_items * 100) : 0) + '%', f: 'Total quantity (base)', fv: fmt(st.fg + st.rm + st.scrap, 'float'), h: '#/report/stock_balance' },
+      reorder: () => st && { i: 'box', c: '#ef4444', l: 'Re-order alerts', v: fmt(st.reorder, 'int'), u: 'items', ring: st.in_stock ? Math.round(st.reorder / st.in_stock * 100) : 0, rl: (st.in_stock ? Math.round(st.reorder / st.in_stock * 100) : 0) + '%', f: 'Below re-order level', fv: st.reorder, h: '#/report/reorder' },
+      tr: () => d.transfers && { i: 'box', c: '#f59e0b', l: 'Stock transfers this month', v: fmt(d.transfers.cur, 'int'), u: 'transfers', ring: chg(d.transfers.cur, d.transfers.prev), rl: sgn(chg(d.transfers.cur, d.transfers.prev)), f: 'Stock adjustments', fv: d.transfers.adjust, h: '#/list/Stock%20Transfer' },
+    };
+    // cards follow the module level: 1 Inventory · 2 Receiving + Delivery + Fleet · 3 Manufacturing
+    const plan = { 1: d.prices ? ['stock', 'fg', 'reorder', 'tr'] : ['items', 'fg', 'reorder', 'tr'], 2: ['rec', 'del', 'exp', 'stock'], 3: ['prod', 'del', 'exp', 'fg'] }[d.level] || [];
+    for (const k of plan) { const x = card[k](); if (x) K.push(x); }
     $('#kpis').innerHTML = K.map(kpiCard).join('');
     if (!K.length) $('#kpis').remove();
     const r = d.recent || [];
