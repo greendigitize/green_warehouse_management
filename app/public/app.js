@@ -776,13 +776,15 @@ async function renderSettings(sec) {
       $('#sv').onclick = async () => { for (const el of $$('[data-k]', sp)) c[el.dataset.k] = el.value; try { ME.company = await api('PUT', '/api/settings/company', c); toast('Company settings saved', 'ok'); renderSettings('company'); } catch (e) { err(e); } };
     }
     if (sec === 'users') {
-      const [us, rs, ds] = await Promise.all([api('GET', '/api/doc/User?limit=200'), api('GET', '/api/doc/Role?limit=200'), api('GET', '/api/doc/Driver?limit=200')]);
+      // drivers only when Fleet is on — users and roles never depend on it
+      const fleetOn = !!(meta('Driver') && +ME.modules.fleet);
+      const [us, rs, ds] = await Promise.all([api('GET', '/api/doc/User?limit=200'), api('GET', '/api/doc/Role?limit=200'), fleetOn ? api('GET', '/api/doc/Driver?limit=200').catch(() => ({ rows: [] })) : Promise.resolve(null)]);
       const box = (title, subt, dt, rows, cols) => `<div class="panel" style="margin-bottom:16px"><div class="panel-h"><div><b>${title}</b><small>${subt}</small></div><a class="btn p sm" href="#/form/${dt}/new">+ New ${dt}</a></div>
         ${rows.length ? `<div class="tscroll flat"><table class="tbl resp"><thead><tr>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr class="click" data-h="#/form/${dt}/${enc(r.name)}">${cols.map(c => `<td data-l="${c[1]}">${c[2] ? c[2](r) : esc(r[c[0]] == null ? '' : r[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">None yet</div>'}</div>`;
-      sp.innerHTML = `<div class="note"><b>How security works:</b> 1) Create a <b>Role</b> and tick what it may do per document (Read / Create / Edit / Submit-Approve / Cancel / Delete, "Only Own Records"). 2) Create a <b>User</b>, set a password and give Roles; optionally restrict to warehouses. 3) For a driver login: give the user role <b>Driver</b> and set him as "Login User" on the Driver.</div>
+      sp.innerHTML = `<div class="note"><b>How security works:</b> 1) Create a <b>Role</b> and tick what it may do per document (Read / Create / Edit / Submit-Approve / Cancel / Delete, "Only Own Records"). 2) Create a <b>User</b>, set a password and give Roles; optionally restrict to warehouses (e.g. a store keeper only for Raw Store 1). Ready roles: <b>Store Keeper</b>, Store Manager, Viewer…${fleetOn ? ' 3) For a driver login: give the user role <b>Driver</b> and set him as "Login User" on the Driver.' : ''}</div>
         ${box('Users', 'Who can login', 'User', us.rows, [['username', 'Username', r => `<span class="lnk">${esc(r.name)}</span>`], ['full_name', 'Full Name'], ['enabled', 'Status', r => `<span class="badge ${+r.enabled ? 'Active' : 'Disabled'}">${+r.enabled ? 'Enabled' : 'Disabled'}</span>`]])}
         ${box('Roles & Permissions', 'What each role can do', 'Role', rs.rows, [['role_name', 'Role', r => `<span class="lnk">${esc(r.name)}</span>`], ['all_reports', 'All Reports', r => +r.all_reports ? 'Yes' : '—']])}
-        ${box('Drivers', 'Link a driver to his login user', 'Driver', ds.rows, [['driver_name', 'Driver', r => `<span class="lnk">${esc(r.name)}</span>`], ['phone', 'Phone'], ['default_fleet', 'Fleet'], ['status', 'Status', r => `<span class="badge ${esc(r.status)}">${esc(r.status || '')}</span>`]])}`;
+        ${ds && box('Drivers', 'Link a driver to his login user', 'Driver', ds.rows, [['driver_name', 'Driver', r => `<span class="lnk">${esc(r.name)}</span>`], ['phone', 'Phone'], ['default_fleet', 'Fleet'], ['status', 'Status', r => `<span class="badge ${esc(r.status)}">${esc(r.status || '')}</span>`]]) || ''}`;
       $$('#sp tr.click').forEach(tr => tr.onclick = () => go(tr.dataset.h));
     }
     if (sec === 'modules') {

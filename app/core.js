@@ -581,6 +581,13 @@ function remove(user, doctype, name) {
 
 /* ---------------- seed ---------------- */
 function ensureBase() {
+  // Store Keeper (1.7.1): stock work without cancel / delete; give warehouses on the User to limit him
+  if (!exists('Role', 'Store Keeper')) {
+    db.prepare(`INSERT INTO ${tbl('Role')}(name,docstatus,owner,created,modified,role_name,all_reports,network_access) VALUES('Store Keeper',0,'system',?,?,'Store Keeper',0,0)`).run(now(), now());
+    const rows = [['Item', 1, 0, 0, 0], ['Item Group', 1, 0, 0, 0], ['UoM', 1, 0, 0, 0], ['Warehouse', 1, 0, 0, 0], ['Vendor', 1, 0, 0, 0], ['Customer', 1, 0, 0, 0],
+      ['Stock Transfer', 1, 1, 1, 1], ['Stock Adjustment', 1, 1, 1, 0], ['Purchase Receipt', 1, 1, 1, 1], ['Delivery Order', 1, 1, 1, 1]];
+    rows.forEach(([d, r, cr, w, s], i) => db.prepare(`INSERT INTO ${tbl('Role Permission')}(parent,parenttype,parentfield,idx,doctype,p_read,p_create,p_write,p_submit,p_cancel,p_delete,own_only) VALUES('Store Keeper','Role','permissions',?,?,?,?,?,?,0,0,0)`).run(i + 1, d, r, cr, w, s));
+  }
   // upgrade from <=1.6: old documents get their transport type
   db.prepare(`UPDATE ${tbl('Delivery Order')} SET transport_type=CASE WHEN fleet IS NOT NULL AND fleet<>'' THEN 'Own Fleet' ELSE 'Customer Pickup' END WHERE transport_type IS NULL`).run();
   db.prepare(`UPDATE ${tbl('Purchase Receipt')} SET transport_type='Vendor Delivered' WHERE transport_type IS NULL`).run();

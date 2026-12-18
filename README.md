@@ -104,6 +104,8 @@ It installs with **one click on Windows**, keeps everything in one folder on dri
 
 **Security**
 - Users, Roles and per-document permissions: Read, Create, Edit, Submit/Approve, Cancel, Delete
+- Ready roles: Store Keeper (stock work, no cancel / delete), Store Manager, Production Manager, Dispatch, Fleet Manager, Accountant, Driver, Viewer
+- Users can be added at every module level (Fleet on or off)
 - "Only own records" option, for example for drivers
 - Restrict users to selected warehouses
 - Audit log of every create, update, approve, cancel and delete
