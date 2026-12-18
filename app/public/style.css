@@ -259,5 +259,5 @@ input[type=number].inp{text-align:left}
 .wz-foot{display:flex;justify-content:space-between;margin-top:22px}
 /* dashboard v1.7: stock by warehouse names, chart fills its panel */
 .tbpanel .tbr{grid-template-columns:118px 1fr 104px}.tbpanel .tbr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hgrid .chartp{display:flex;flex-direction:column}.hgrid .chartp .chart-wrap{flex:1}.hgrid .chartp .bars{height:100%;min-height:210px}
+.hgrid .chartp{display:flex;flex-direction:column}.hgrid .chartp .chart-wrap{flex:1;min-height:230px}.chart-wrap .bx{min-width:0;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:8px 4px}.hgrid .chartp .bars{width:auto;height:auto;max-width:100%;padding:0;display:block}
 .chart-wrap.solo{grid-template-columns:1fr}

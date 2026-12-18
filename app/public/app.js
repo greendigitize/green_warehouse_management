@@ -274,10 +274,11 @@ function kpiCard(k) {
    <div class="kl">${esc(k.l)}</div><div class="kv"><b>${esc(k.v)}</b>${k.u ? `<em>${esc(k.u)}</em>` : ''}</div>
    <div class="kf"><span>${esc(k.f)}</span><b>${esc(k.fv)}</b></div><div class="notch" style="color:${k.c};background:${k.c}"></div></a>`;
 }
-function chartSvg(c) {
+function chartSvg(c, width, height) {
   const ser = c.series || [];
   if (!ser.length) return '';
-  const W = 640, H = 200, L = 46, B = 26, n = c.months.length;
+  // drawn at the real pixel width so text never stretches
+  const W = Math.max(300, Math.round(width || 640)), H = Math.max(190, Math.round(height || 220)), L = 46, B = 26, n = c.months.length;
   const mx = Math.max(1, ...ser.flatMap(x => x.data)); const nice = Math.pow(10, Math.floor(Math.log10(mx))); const top = Math.ceil(mx / nice) * nice;
   const gw = (W - L - 8) / n, bw = Math.min(22, (gw - 14) / ser.length);
   let g = '';
@@ -289,7 +290,7 @@ function chartSvg(c) {
   });
   const exp = c.expense ? c.expense.reduce((a, b) => a + b, 0) : null;
   return `<div class="panel chartp"><div class="panel-h"><div><b>${esc(c.title)}</b><small>Last 6 months · base unit</small></div><div class="legend">${ser.map(x => `<span><i style="background:${x.c}"></i>${x.l}</span>`).join('')}</div></div>
-    <div class="chart-wrap${c.expense ? '' : ' solo'}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="bars">${g}</svg>
+    <div class="chart-wrap${c.expense ? '' : ' solo'}"><div class="bx"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="bars">${g}</svg></div>
     ${c.expense ? `<div class="mini"><small>Fleet expenses · 6 months</small><b>${fmt(exp, 'currency')} <em>${esc(cur())}</em></b>${spark(c.expense)}<div class="mm">${c.months.map((m, i) => `<span>${new Date(m + '-01').toLocaleString('en', { month: 'short' })}<b>${fmt(c.expense[i], 'int')}</b></span>`).join('')}</div></div>` : ''}</div></div>`;
 }
 function spark(a) {
@@ -303,8 +304,8 @@ function whPanel(rows, prices, st) {
   const val = r => prices ? r.val : r.q;
   const top = rows.slice(0, 7), mx = Math.max(1, ...top.map(r => Math.abs(val(r))));
   return `<a class="panel tbpanel" href="#/report/warehouse_summary"><div class="panel-h"><div><b>Stock by Warehouse</b><small>${prices ? 'Stock value' : 'Quantity in base unit'} · today</small></div><span class="lnk" style="font-size:12.5px">Open ›</span></div>
-   <div class="tbrows">${top.length ? top.map(r => `<div class="tbr"><span title="${esc(r.t)}">${esc(r.w)}</span><div class="tbb"><i style="width:${(Math.abs(val(r)) / mx * 100).toFixed(1)}%;background:${TC[r.t] || '#6366f1'}"></i></div><b>${fmt(val(r), prices ? 'currency' : 'float')}</b></div>`).join('') : '<div class="empty">No stock yet.</div>'}</div>
-   <div class="tbk"><div><small>${prices ? 'Stock value' : 'Items in stock'}</small><b>${prices ? fmt(st.value, 'currency') : fmt(st.in_stock, 'int')}</b></div><div><small>Re-order alerts</small><b class="${st.reorder ? 'neg' : ''}">${fmt(st.reorder, 'int')}</b></div><div><small>Warehouses</small><b>${rows.length}</b></div></div></a>`;
+   <div class="tbrows">${top.length ? top.map(r => `<div class="tbr"><span title="${esc(r.t)}">${esc(r.w)}</span><div class="tbb"><i style="width:${(Math.abs(val(r)) / mx * 100).toFixed(1)}%;background:${TC[r.t] || '#6366f1'}"></i></div><b>${fmt(val(r), prices ? 'currency' : 'float')}</b></div>`).join('') : '<div class="empty">No stock yet — it appears here after the first receipt or opening stock.</div>'}</div>
+   <div class="tbk"><div><small>${prices ? 'Stock value' : 'Total quantity'}</small><b>${prices ? fmt(st.value, 'currency') : fmt(st.fg + st.rm + st.scrap, 'float')}</b></div><div><small>Re-order alerts</small><b class="${st.reorder ? 'neg' : ''}">${fmt(st.reorder, 'int')}</b></div><div><small>Warehouses</small><b>${st.warehouses}</b></div></div></a>`;
 }
 async function renderHome() {
   const u = ME.user;
@@ -320,9 +321,11 @@ async function renderHome() {
     if (d.demo) $('#demo-note').innerHTML = d.demo.loaded
       ? `<div class="notice"><span>🧪 <b>Demo mode (read-only)</b> — company "${esc(d.demo.info.company || '')}". Explore every screen and report. To start real work remove the demo; setup then opens for your own company.</span><a class="btn sm" href="#/settings/demo">Remove demo</a></div>`
       : (!d.demo.total_transactions ? `<div class="notice"><span>👋 <b>New company.</b> Want to explore with sample data first? Choose the company and load demo data — remove it later from Settings.</span><a class="btn sm p" href="#/settings/demo">Load demo data</a></div>` : '');
-    if (d.chart) $('#chart').innerHTML = chartSvg(d.chart);
+    // two passes: lay the panel out, measure the free box, then draw the bars at exactly that pixel size (no stretched text)
+    const drawChart = () => { const el = $('#chart'); if (!el || !d.chart) return; el.innerHTML = chartSvg(d.chart, 300, 190); const wr = $('#chart .chart-wrap'); if (!wr) return; const mi = $('#chart .mini'); const side = mi && mi.getBoundingClientRect().top < wr.getBoundingClientRect().top + 40 ? mi.getBoundingClientRect().width : 0; el.innerHTML = chartSvg(d.chart, wr.getBoundingClientRect().width - side - 16, Math.min(300, wr.getBoundingClientRect().height - 16)); };
+    clearTimeout(window.__rc); window.onresize = () => { clearTimeout(window.__rc); window.__rc = setTimeout(drawChart, 150); };
     if (d.by_wh && d.stock) $('#tbp').innerHTML = whPanel(d.by_wh, d.prices, d.stock); else $('#tbp').remove();
-    if (!d.chart || !d.chart.series.length) $('#chart').remove();
+    if (!d.chart || !d.chart.series.length) $('#chart').remove(); else drawChart(); // after the side panel is in place
     const chg = (a, b) => b ? Math.round((a - b) / b * 100) : (a ? 100 : 0);
     const sgn = n => (n > 0 ? '+' : '') + n + '%';
     const K = [], st = d.stock;

@@ -233,7 +233,7 @@ app.get('/api/dashboard', wrap(req => {
     const items = db.prepare(`SELECT s.item, SUM(s.base_qty) q, MAX(i.reorder_level) rl FROM sle s JOIN ${T('Item')} i ON i.name=s.item WHERE 1=1${wf} GROUP BY s.item`).all(...wa);
     out.stock = { fg: C.r2(g('Finished Good').q || 0), rm: C.r2(g('Raw Material').q || 0), scrap: C.r2(g('Scrap / Recycle').q || 0),
       value: prices ? C.r2(r.reduce((x, y) => x + y.val, 0)) : null, in_stock: items.filter(x => x.q > 0.0001).length,
-      total_items: v(`SELECT COUNT(*) v FROM ${T('Item')}`), reorder: items.filter(x => x.rl > 0 && x.q < x.rl).length };
+      total_items: v(`SELECT COUNT(*) v FROM ${T('Item')}`), warehouses: v(`SELECT COUNT(*) v FROM ${T('Warehouse')} WHERE COALESCE(disabled,0)=0`), reorder: items.filter(x => x.rl > 0 && x.q < x.rl).length };
     // stock by warehouse (side panel; replaces the trial balance card — that stays in Reports)
     out.by_wh = db.prepare(`SELECT s.warehouse w, w.warehouse_type t, SUM(s.base_qty) q, SUM(s.base_qty*s.rate) val FROM sle s LEFT JOIN ${T('Warehouse')} w ON w.name=s.warehouse WHERE 1=1${wf} GROUP BY s.warehouse HAVING ABS(q)>0.0001 ORDER BY ${prices ? 'val' : 'q'} DESC`).all(...wa)
       .map(x => ({ w: x.w, t: x.t || '', q: C.r2(x.q), val: prices ? C.r2(x.val) : null }));
@@ -416,7 +416,9 @@ app.get('/api/audit', wrap(req => { adminOnly(req.user); return C.db.prepare('SE
 
 /* ---------- static UI ---------- */
 app.use(require('compression')());
-const INDEX = () => fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8').replace(/\?v=[\w.]+/g, '?v=' + VERSION);
+// cache key = version + content hash of the UI files, so a new build is never served from an old browser cache
+const ASSET_V = VERSION + '-' + require('crypto').createHash('md5').update(['app.js', 'style.css'].map(f => { try { return fs.readFileSync(path.join(__dirname, 'public', f)); } catch (e) { return ''; } }).join('')).digest('hex').slice(0, 8);
+const INDEX = () => fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8').replace(/\?v=[\w.-]+/g, '?v=' + ASSET_V);
 app.get(['/', '/index.html'], (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(INDEX()));
 app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', setHeaders: (res, p) => res.set('Cache-Control', p.endsWith('.html') ? 'no-cache' : 'public, max-age=86400') }));
 app.get('/health', (req, res) => res.json({ ok: 1, version: VERSION }));

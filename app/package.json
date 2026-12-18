@@ -1,6 +1,6 @@
 {
   "name": "green-warehouse-management",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Green Warehouse Management - Inventory + Manufacturing + Fleet",
   "main": "index.js",
   "scripts": {
