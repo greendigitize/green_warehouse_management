@@ -137,16 +137,16 @@ rep('warehouse_movement', { label: 'Warehouse Transactions (Receipts / Transfers
   } });
 
 /* -------- PRODUCTION -------- */
-rep('production', { label: 'Production Report (input, scrap, finished, yield)', category: 'Production', doctypes: ['Production Order'], filters: [F.from, F.to, F.item],
+rep('production', { label: 'Production Report (input, scrap, finished, achieved)', category: 'Production', doctypes: ['Production Order'], filters: [F.from, F.to, F.item],
   run(f) {
-    let sql = `SELECT p.name, p.posting_date, p.bom, p.total_input, p.total_output, p.scrap_qty, p.unit_cost FROM ${tbl('Production Order')} p WHERE p.docstatus=1 AND p.posting_date BETWEEN ? AND ?`;
+    let sql = `SELECT p.name, p.posting_date, p.bom, p.total_input, p.total_output, p.scrap_qty, p.expected_output, p.process_loss, p.unit_cost FROM ${tbl('Production Order')} p WHERE p.docstatus=1 AND p.posting_date BETWEEN ? AND ?`;
     const a = [f.from_date || D1, f.to_date || D2];
     if (f.item) { sql += ` AND EXISTS(SELECT 1 FROM ${tbl('Production Output')} o WHERE o.parent=p.name AND o.item=?)`; a.push(f.item); }
     const rows = all(sql + ' ORDER BY p.posting_date', ...a).map(r => {
       const outs = all(`SELECT item, qty, uom FROM ${tbl('Production Output')} WHERE parent=?`, r.name).map(o => `${o.qty} × ${o.uom} ${o.item}`).join(', ');
-      return { name: r.name, posting_date: r.posting_date, bom: r.bom, output: outs, total_input: r.total_input, scrap_qty: r.scrap_qty || 0, total_output: r.total_output, yield: r.total_input ? r2(r.total_output / r.total_input * 100) : null, unit_cost: r.unit_cost };
+      return { name: r.name, posting_date: r.posting_date, bom: r.bom, output: outs, total_input: r.total_input, scrap_qty: r.scrap_qty || 0, expected_output: r.expected_output, total_output: r.total_output, process_loss: r.process_loss || 0, yield: r.expected_output ? r2(r.total_output / r.expected_output * 100) : null, unit_cost: r.unit_cost };
     });
-    return { columns: [{ f: 'name', l: 'Production Order', link: 'Production Order' }, { f: 'posting_date', l: 'Date' }, { f: 'bom', l: 'Recipe' }, { f: 'output', l: 'Finished Packages' }, { f: 'total_input', l: 'Input (base)', t: 'float' }, { f: 'scrap_qty', l: 'Scrap to Recycle', t: 'float' }, { f: 'total_output', l: 'Finished (base)', t: 'float' }, { f: 'yield', l: 'Yield %', t: 'float' }, { f: 'unit_cost', l: 'Cost / unit', t: 'currency' }], rows, total: ['total_input', 'scrap_qty', 'total_output'] };
+    return { columns: [{ f: 'name', l: 'Production Order', link: 'Production Order' }, { f: 'posting_date', l: 'Date' }, { f: 'bom', l: 'Recipe' }, { f: 'output', l: 'Finished Packages' }, { f: 'total_input', l: 'Raw Input (base)', t: 'float' }, { f: 'scrap_qty', l: 'Scrap to Recycle', t: 'float' }, { f: 'expected_output', l: 'Expected Finished', t: 'float' }, { f: 'total_output', l: 'Finished (base)', t: 'float' }, { f: 'process_loss', l: 'Short / Loss', t: 'float' }, { f: 'yield', l: 'Achieved %', t: 'float' }, { f: 'unit_cost', l: 'Cost / unit', t: 'currency' }], rows, total: ['total_input', 'scrap_qty', 'expected_output', 'total_output', 'process_loss'] };
   } });
 
 /* -------- DRIVER / FLEET deliveries -------- */
@@ -225,7 +225,7 @@ rep('fleet_expenses', { label: 'Fleet Expense Report (Oil / Filter / Grease / Ty
       return { columns: [{ f: 'name', l: 'Voucher', link: 'Fleet Expense' }, { f: 'posting_date', l: 'Date' }, { f: 'fleet', l: 'Fleet' }, { f: 'driver', l: 'Driver' }, { f: 'expense_type', l: 'Expense Type' }, { f: 'description', l: 'Description' }, { f: 'qty', l: 'Qty', t: 'float' }, { f: 'odometer', l: 'Odometer', t: 'float' }, { f: 'bill_no', l: 'Bill No' }, { f: 'bill_image', l: 'Bill', t: 'image' }, { f: 'paid_by', l: 'Paid By' }, { f: 'amount', l: 'Amount', t: 'currency' }],
         rows: raw.map(r => ({ name: r.name, posting_date: r.posting_date, fleet: r.fleet, driver: r.driver, expense_type: r.expense_type, description: r.description, qty: r.qty, odometer: r.odometer, bill_no: r.bill_no, bill_image: r.bill_image, paid_by: r.paid_by, amount: r.amount })), total: ['amount'] };
     }
-    const kf = { Fleet: r => r.fleet, 'Expense Type': r => r.expense_type, Driver: r => r.driver || '-', Month: r => r.posting_date.slice(0, 7), 'Fleet + Expense Type': r => r.fleet + '  ›  ' + r.expense_type }[g];
+    const kf = { Fleet: r => r.fleet, 'Expense Type': r => r.expense_type, Driver: r => r.driver || '-', Month: r => r.posting_date.slice(0, 7), 'Fleet + Expense Type': r => r.fleet + '  ›  ' + r.expense_type }[g] || (r => r.fleet);
     const map = {};
     for (const r of raw) { const k = kf(r); const m = map[k] || (map[k] = { group: k, count: 0, qty: 0, amount: 0 }); m.count++; m.qty += +r.qty || 0; m.amount += +r.amount || 0; }
     const tot = raw.reduce((s, r) => s + (+r.amount || 0), 0) || 1;
@@ -233,20 +233,59 @@ rep('fleet_expenses', { label: 'Fleet Expense Report (Oil / Filter / Grease / Ty
     return { columns: [{ f: 'group', l: g }, { f: 'count', l: 'Bills', t: 'int' }, { f: 'qty', l: 'Qty (L/Pcs)', t: 'float' }, { f: 'amount', l: 'Amount', t: 'currency' }, { f: 'share', l: '% of Total', t: 'float' }], rows, total: ['count', 'amount'], chart: { label: 'group', value: 'amount' } };
   } });
 
-rep('fleet_profit', { label: 'Fleet Profit & Loss (Income - Expenses)', category: 'Fleet', doctypes: ['Fleet', 'Fleet Expense'], filters: [F.fleet, F.from, F.to],
+rep('fleet_profit', { label: 'Fleet Profit & Loss (trips, salaries, expenses)', category: 'Fleet', doctypes: ['Fleet', 'Fleet Expense'], filters: [F.fleet, F.from, F.to],
   run(f) {
     const fleets = f.fleet ? [{ name: f.fleet }] : all(`SELECT name FROM ${tbl('Fleet')} ORDER BY name`);
+    const A = [f.from_date || D1, f.to_date || D2];
     const rows = fleets.map(fl => {
       const p = C.fleetProfit(fl.name, f.from_date, f.to_date);
       const od = get(`SELECT MIN(v) mn, MAX(v) mx FROM (SELECT odometer v FROM ${tbl('Fleet Expense')} WHERE docstatus=1 AND fleet=? AND odometer>0 AND posting_date BETWEEN ? AND ?
         UNION ALL SELECT start_odometer FROM ${tbl('Delivery Order')} WHERE docstatus=1 AND fleet=? AND start_odometer>0 AND posting_date BETWEEN ? AND ?
-        UNION ALL SELECT end_odometer FROM ${tbl('Delivery Order')} WHERE docstatus=1 AND fleet=? AND end_odometer>0 AND posting_date BETWEEN ? AND ?)`,
-        fl.name, f.from_date || D1, f.to_date || D2, fl.name, f.from_date || D1, f.to_date || D2, fl.name, f.from_date || D1, f.to_date || D2);
+        UNION ALL SELECT end_odometer FROM ${tbl('Delivery Order')} WHERE docstatus=1 AND fleet=? AND end_odometer>0 AND posting_date BETWEEN ? AND ?
+        UNION ALL SELECT start_odometer FROM ${tbl('Purchase Receipt')} WHERE docstatus=1 AND fleet=? AND start_odometer>0 AND posting_date BETWEEN ? AND ?
+        UNION ALL SELECT end_odometer FROM ${tbl('Purchase Receipt')} WHERE docstatus=1 AND fleet=? AND end_odometer>0 AND posting_date BETWEEN ? AND ?)`,
+        fl.name, ...A, fl.name, ...A, fl.name, ...A, fl.name, ...A, fl.name, ...A);
       const km = od && od.mx ? od.mx - od.mn : 0;
-      const trips = get(`SELECT COUNT(*) c FROM ${tbl('Delivery Order')} WHERE docstatus=1 AND fleet=? AND posting_date BETWEEN ? AND ?`, fl.name, f.from_date || D1, f.to_date || D2).c;
-      return { fleet: fl.name, trips, km, freight: p.freight, other: p.other, expense: p.expense, net: p.net, cost_per_km: km ? r2(p.expense / km) : null };
+      const trips = get(`SELECT (SELECT COUNT(*) FROM ${tbl('Delivery Order')} WHERE docstatus=1 AND fleet=? AND posting_date BETWEEN ? AND ?) + (SELECT COUNT(*) FROM ${tbl('Purchase Receipt')} WHERE docstatus=1 AND fleet=? AND posting_date BETWEEN ? AND ?) c`, fl.name, ...A, fl.name, ...A).c;
+      return { fleet: fl.name, trips, km, delivery: p.delivery, receiving: p.receiving, other: p.other, running: p.running, salaries: p.salaries, net: p.net, cost_per_km: km ? r2(p.expense / km) : null };
     });
-    return { columns: [{ f: 'fleet', l: 'Fleet' }, { f: 'trips', l: 'Trips', t: 'int' }, { f: 'km', l: 'KM (meter)', t: 'float' }, { f: 'freight', l: 'Freight Income', t: 'currency' }, { f: 'other', l: 'Other Income', t: 'currency' }, { f: 'expense', l: 'Expenses', t: 'currency' }, { f: 'net', l: 'Net Profit', t: 'currency' }, { f: 'cost_per_km', l: 'Cost / KM', t: 'currency' }], rows, total: ['trips', 'freight', 'other', 'expense', 'net'] };
+    return { columns: [{ f: 'fleet', l: 'Fleet' }, { f: 'trips', l: 'Trips', t: 'int' }, { f: 'km', l: 'KM', t: 'float' }, { f: 'delivery', l: 'Delivery Freight', t: 'currency' }, { f: 'receiving', l: 'Receiving Trips', t: 'currency' }, { f: 'other', l: 'Other Income', t: 'currency' },
+      { f: 'running', l: 'Running Expenses', t: 'currency' }, { f: 'salaries', l: 'Driver Salaries', t: 'currency' }, { f: 'net', l: 'Net Profit', t: 'currency' }, { f: 'cost_per_km', l: 'Cost / KM', t: 'currency' }], rows, total: ['trips', 'delivery', 'receiving', 'other', 'running', 'salaries', 'net'] };
+  } });
+
+rep('transport_trips', { label: 'Transport Trips (own fleet & hired vehicles)', category: 'Fleet', doctypes: ['Fleet'],
+  filters: [{ f: 'group_by', t: 'select', l: 'Group By', opts: 'Detail (every trip)\nVehicle\nTransport Type\nMonth', d: 'Detail (every trip)' }, F.from, F.to,
+    { f: 'transport_type', t: 'select', l: 'Transport', opts: '\nOwn Fleet\nHired Vehicle' }, F.fleet, { f: 'hired_vehicle', t: 'link', o: 'Hired Vehicle', l: 'Hired Vehicle' }],
+  run(f) {
+    const A = [f.from_date || D1, f.to_date || D2];
+    const q = (dt, dir, party, charge) => all(`SELECT '${dt}' vt, name, posting_date, '${dir}' dir, transport_type, fleet, driver, hired_vehicle, hire_driver, ${party} party, COALESCE(${charge},0) charge, COALESCE(hire_rent,0) rent,
+      CASE WHEN end_odometer>start_odometer THEN end_odometer-start_odometer ELSE NULL END km FROM ${tbl(dt)} WHERE docstatus=1 AND transport_type IN ('Own Fleet','Hired Vehicle') AND posting_date BETWEEN ? AND ?`, ...A);
+    let rows = q('Purchase Receipt', 'In (Receiving)', 'vendor', 'trip_charge').concat(q('Delivery Order', 'Out (Delivery)', 'customer', 'freight_charges'));
+    if (f.transport_type) rows = rows.filter(r => r.transport_type === f.transport_type);
+    if (f.fleet) rows = rows.filter(r => r.fleet === f.fleet);
+    if (f.hired_vehicle) rows = rows.filter(r => r.hired_vehicle === f.hired_vehicle);
+    rows.sort((a, b) => a.posting_date.localeCompare(b.posting_date));
+    for (const r of rows) { r.vehicle = r.fleet || r.hired_vehicle; r.by = r.driver || r.hire_driver || ''; if (r.hired_vehicle) r.transporter = (get(`SELECT transporter v FROM ${tbl('Hired Vehicle')} WHERE name=?`, r.hired_vehicle) || {}).v || ''; }
+    const g = f.group_by || 'Detail';
+    if (g.startsWith('Detail')) return { columns: [{ f: 'posting_date', l: 'Date' }, { f: 'name', l: 'Voucher', link: 'vt' }, { f: 'dir', l: 'Direction' }, { f: 'transport_type', l: 'Transport' }, { f: 'vehicle', l: 'Vehicle' }, { f: 'by', l: 'Driver' }, { f: 'party', l: 'Vendor / Customer' },
+      { f: 'charge', l: 'Own Fleet Charge', t: 'currency' }, { f: 'rent', l: 'Hired Rent Paid', t: 'currency' }, { f: 'km', l: 'KM', t: 'float' }], rows: rows.map(r => Object.assign(r, { charge: r.transport_type === 'Own Fleet' ? r.charge : null, rent: r.transport_type === 'Hired Vehicle' ? r.rent : null })), total: ['charge', 'rent', 'km'] };
+    const kf = { Vehicle: r => r.vehicle + (r.transporter ? ' (' + r.transporter + ')' : ''), 'Transport Type': r => r.transport_type, Month: r => r.posting_date.slice(0, 7) }[g] || (r => r.vehicle);
+    const map = {};
+    for (const r of rows) { const k = kf(r); const m = map[k] || (map[k] = { group: k, trips: 0, charge: 0, rent: 0, km: 0 }); m.trips++; if (r.transport_type === 'Own Fleet') m.charge += r.charge; else m.rent += r.rent; m.km += r.km || 0; }
+    return { columns: [{ f: 'group', l: g }, { f: 'trips', l: 'Trips', t: 'int' }, { f: 'charge', l: 'Own Fleet Charges', t: 'currency' }, { f: 'rent', l: 'Hired Rent Paid', t: 'currency' }, { f: 'km', l: 'KM', t: 'float' }],
+      rows: Object.values(map).map(m => ({ group: m.group, trips: m.trips, charge: r2(m.charge), rent: r2(m.rent), km: r2(m.km) })), total: ['trips', 'charge', 'rent', 'km'], chart: { label: 'group', value: 'rent' } };
+  } });
+
+rep('driver_salary', { label: 'Driver Salary Register', category: 'Driver', doctypes: ['Driver Salary'], filters: [F.driver, F.from, F.to],
+  run(f, user) {
+    const df = driverFilter(user, 'Driver Salary');
+    let sql = `SELECT driver, salary_month, fleet, basic, allowance, deduction, net_pay, posting_date, name FROM ${tbl('Driver Salary')} WHERE docstatus=1 AND posting_date BETWEEN ? AND ?`;
+    const a = [f.from_date || D1, f.to_date || D2];
+    if (f.driver) { sql += ' AND driver=?'; a.push(f.driver); }
+    sql += df.sql; a.push(...df.args);
+    const rows = all(sql + ' ORDER BY driver, salary_month', ...a);
+    return { columns: [{ f: 'driver', l: 'Driver' }, { f: 'salary_month', l: 'Month' }, { f: 'fleet', l: 'Fleet' }, { f: 'basic', l: 'Basic', t: 'currency' }, { f: 'allowance', l: 'Allowances', t: 'currency' }, { f: 'deduction', l: 'Deductions', t: 'currency' }, { f: 'net_pay', l: 'Net Paid', t: 'currency' }, { f: 'posting_date', l: 'Paid On' }, { f: 'name', l: 'Voucher', link: 'Driver Salary' }],
+      rows, total: ['basic', 'allowance', 'deduction', 'net_pay'] };
   } });
 
 rep('partner_equity', { label: 'Partner Equity & Withdrawals (Shareholders)', category: 'Fleet', doctypes: ['Partner Transaction'], filters: [F.fleet, F.partner, F.from, F.to],
@@ -303,6 +342,15 @@ function trialBalance(asOf) {
   // fleet income
   const fi = get(`SELECT COALESCE(SUM(amount),0) v FROM ${T('Fleet Income')} WHERE docstatus=1 AND posting_date<=?`, D).v;
   post('Cash / Bank', '1 Assets', fi); post('Fleet Other Income', '4 Income', -fi);
+  // own-fleet trip charge on goods receipts: company pays its fleet (partnership) for inward transport
+  const inw = get(`SELECT COALESCE(SUM(trip_charge),0) v FROM ${T('Purchase Receipt')} WHERE docstatus=1 AND posting_date<=?`, D).v;
+  post('Inward Freight (own fleet trips)', '5 Expenses', inw); post('Fleet Freight Income', '4 Income', -inw);
+  // hired vehicles: rent paid per round (receiving + delivery)
+  const hr = get(`SELECT COALESCE((SELECT SUM(hire_rent) FROM ${T('Purchase Receipt')} WHERE docstatus=1 AND posting_date<=?),0) + COALESCE((SELECT SUM(hire_rent) FROM ${T('Delivery Order')} WHERE docstatus=1 AND posting_date<=?),0) v`, D, D).v;
+  post('Hired Transport Rent', '5 Expenses', hr); post('Cash / Bank', '1 Assets', -hr);
+  // driver salaries
+  const ds = get(`SELECT COALESCE(SUM(net_pay),0) v FROM ${T('Driver Salary')} WHERE docstatus=1 AND posting_date<=?`, D).v;
+  post('Driver Salaries', '5 Expenses', ds); post('Cash / Bank', '1 Assets', -ds);
   // fleet expenses by category
   for (const r of all(`SELECT COALESCE(t.category,'Other') c, e.paid_by p, e.partner pa, SUM(e.amount) v FROM ${T('Fleet Expense')} e LEFT JOIN ${T('Expense Type')} t ON t.name=e.expense_type WHERE e.docstatus=1 AND e.posting_date<=? GROUP BY c, p, pa`, D)) {
     post('Fleet Expense - ' + r.c, '5 Expenses', r.v);

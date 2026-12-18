@@ -73,8 +73,30 @@ app.get('/api/me', wrap(req => {
     meta[k] = hid.size ? Object.assign({}, m, { fields: m.fields.filter(f => !hid.has(f.f)), list: m.list.filter(f => !hid.has(f)) }) : m;
   }
   // link targets must be known to the UI even if not readable
-  return { user: u, meta, modules: C.modules(), reports: Reports.listReports(u), company: C.getSingle('company'), version: VERSION, lan: u.network ? lanUrls() : [] };
+  const st = C.setupState();
+  return { user: u, meta, modules: C.modules(), reports: Reports.listReports(u), company: C.getSingle('company'), version: VERSION, lan: u.network ? lanUrls() : [],
+    setup_needed: !st.done && !!u.is_admin, demo_mode: Demo.status().loaded };
 }));
+// first-run setup (fresh install only). Upgrades / reinstalls with data never reach here.
+app.post('/api/setup', wrap(req => {
+  adminOnly(req.user);
+  if (C.setupState().done) throw new C.UserError('Setup is already complete');
+  const b = req.body || {};
+  if (b.demo) { const r = Demo.load({}); C.setSingle('setup', { done: 1, demo: 1 }); return r; }
+  const name = String(b.company_name || '').trim();
+  if (!name) throw new C.UserError('Enter your company name');
+  const co = C.getSingle('company');
+  C.setSingle('company', Object.assign({}, co, { company_name: name, currency: String(b.currency || co.currency || 'PKR').trim().toUpperCase(), address: b.address || '', phone: b.phone || '', email: b.email || '', tax_id: b.tax_id || '' }));
+  const m = C.normModules(b.modules || {}); m.inventory = 1; C.setSingle('modules', C.normModules(m));
+  const sys = { username: 'system', is_admin: 1, warehouses: [], drivers: [], perms: new Proxy({}, { get: () => ({ read: 1, create: 1, write: 1, submit: 1, cancel: 1, delete: 1 }) }) };
+  for (const w of (b.warehouses || [])) {
+    const wn = String(w.name || '').trim(); if (!wn || C.exists('Warehouse', wn)) continue;
+    C.save(sys, 'Warehouse', { warehouse_name: wn, warehouse_type: w.type || 'Raw Material' });
+  }
+  C.setSingle('setup', { done: 1 });
+  return { ok: 1 };
+}));
+
 app.post('/api/change-password', wrap(req => {
   const { old_password, new_password, logout } = req.body;
   const h = C.value('User', req.user.username, 'password_hash');
@@ -372,9 +394,8 @@ app.get('/api/update-check', wrap(async req => {
 app.get('/api/modules', wrap(req => C.modules()));
 app.put('/api/modules', wrap(req => {
   adminOnly(req.user);
-  const m = {}; for (const k of Object.keys(C.MOD_DEF)) m[k] = req.body[k] ? 1 : 0;
-  if (m.purchase || m.manufacturing || m.delivery) m.inventory = 1;
-  if (!Object.values(m).some(Boolean)) throw new C.UserError('At least one module must stay on');
+  const m = C.normModules(req.body || {});
+  if (!m.inventory) throw new C.UserError('Inventory is the base module and must stay on');
   C.setSingle('modules', m); return C.modules();
 }));
 app.get('/api/demo', wrap(req => { adminOnly(req.user); return Demo.status(); }));

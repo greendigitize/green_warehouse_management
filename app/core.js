@@ -114,14 +114,20 @@ const MODULES = {
   purchase: ['Purchase Receipt', 'Vendor'],
   manufacturing: ['BOM', 'Production Order'],
   delivery: ['Delivery Order'],
-  fleet: ['Fleet', 'Driver', 'Partner', 'Expense Type', 'Fleet Expense', 'Driver Reimbursement', 'Fleet Income', 'Partner Transaction'],
+  fleet: ['Fleet', 'Driver', 'Partner', 'Expense Type', 'Fleet Expense', 'Driver Reimbursement', 'Fleet Income', 'Partner Transaction', 'Hired Vehicle', 'Driver Salary'],
 };
 const MOD_DEF = { inventory: 1, purchase: 1, manufacturing: 1, delivery: 1, fleet: 1, prices: 1 };
-function modules() {
-  const m = getSingle('modules', MOD_DEF);
-  if (m.purchase || m.manufacturing || m.delivery) m.inventory = 1; // these need stock
+// levels: 1) Inventory  2) + Receiving, Delivery and Fleet (always together)  3) + Manufacturing (uses everything)
+function normModules(m) {
+  m = Object.assign({}, m);
+  for (const k of Object.keys(MOD_DEF)) m[k] = m[k] ? 1 : 0;
+  if (m.manufacturing) { m.purchase = m.delivery = m.fleet = 1; }
+  if (m.purchase || m.delivery || m.fleet) { m.purchase = m.delivery = m.fleet = 1; }
+  if (m.purchase) m.inventory = 1;
+  if (!m.inventory) m.purchase = m.delivery = m.fleet = m.manufacturing = 0;
   return m;
 }
+function modules() { return normModules(getSingle('modules', MOD_DEF)); }
 function doctypeOn(dt) {
   const m = modules();
   if (dt === 'Customer') return !!(m.delivery || m.fleet);
@@ -134,7 +140,7 @@ const PRICE_HIDE = { Item: ['standard_rate'], 'Purchase Receipt': ['total'], 'Pu
   'Adjust Item': ['rate'], 'Production Order': ['unit_cost'] };
 function hiddenFields(dt) {
   const m = modules(); const h = new Set();
-  if (dt === 'Delivery Order' && !m.fleet) ['fleet', 'driver', 'freight_charges', 'start_odometer', 'end_odometer'].forEach(x => h.add(x));
+  if ((dt === 'Delivery Order' || dt === 'Purchase Receipt') && !m.fleet) ['transport_type', 'fleet', 'driver', 'freight_charges', 'trip_charge', 'hired_vehicle', 'hire_driver', 'hire_rent', 'start_odometer', 'end_odometer'].forEach(x => h.add(x));
   if (!m.prices && PRICE_HIDE[dt]) PRICE_HIDE[dt].forEach(x => h.add(x));
   return h;
 }
@@ -255,6 +261,12 @@ const r2 = v => Math.round((+v || 0) * 100) / 100;
 function prepare(user, doctype, doc, isNew) {
   const m = META[doctype];
   const hid = hiddenFields(doctype);
+  if ((doctype === 'Purchase Receipt' || doctype === 'Delivery Order') && !hid.has('transport_type')) {
+    // keep only the fields of the chosen transport (values left over from switching the option are dropped)
+    const t = doc.transport_type || (doctype === 'Delivery Order' ? 'Own Fleet' : 'Vendor Delivered');
+    const own = ['fleet', 'driver', doctype === 'Delivery Order' ? 'freight_charges' : 'trip_charge', 'start_odometer', 'end_odometer'], hire = ['hired_vehicle', 'hire_driver', 'hire_rent'];
+    for (const k of (t === 'Own Fleet' ? hire : t === 'Hired Vehicle' ? own : own.concat(hire))) doc[k] = null;
+  }
   for (const f of m.fields) {
     if (hid.has(f.f)) { if (isNew) doc[f.f] = null; continue; }
     if (f.t === 'table') {
@@ -294,8 +306,10 @@ function prepare(user, doctype, doc, isNew) {
     doc.scrap_qty = st === 'Percentage' ? r2(doc.total_input * (+doc.scrap_value || 0) / 100) : st === 'Fixed Qty' ? r2(+doc.scrap_value || 0) : 0;
     if (doc.scrap_qty > 0 && (!doc.scrap_item || !doc.scrap_warehouse)) throw new UserError('Select Scrap Item and Scrap / Recycle Warehouse');
     if (doc.scrap_qty > doc.total_input) throw new UserError('Scrap cannot be more than total input');
-    doc.expected_output = r2(doc.total_input - doc.scrap_qty);
-    doc.process_loss = (doc.finished_items || []).length ? r2(doc.total_input - doc.scrap_qty - doc.total_output) : null;
+    // planned output (finished unit) reduced by the scrap share of the raw input; without a plan: input - scrap (same unit)
+    const plan = +doc.batch_qty || 0;
+    doc.expected_output = plan > 0 ? r2(plan * (1 - (doc.total_input ? doc.scrap_qty / doc.total_input : 0))) : r2(doc.total_input - doc.scrap_qty);
+    doc.process_loss = (doc.finished_items || []).length ? r2(doc.expected_output - doc.total_output) : null;
   }
   if (doctype === 'BOM') {
     if (doc.scrap_type && doc.scrap_type !== 'None' && (!doc.scrap_item || !doc.scrap_warehouse)) throw new UserError('Select Scrap Item and Recycle Warehouse for scrap');
@@ -304,6 +318,32 @@ function prepare(user, doctype, doc, isNew) {
   if (doctype === 'Fleet') {
     const tot = (doc.partners || []).reduce((s, r) => s + (+r.share_percent || 0), 0);
     if ((doc.partners || []).length && Math.abs(tot - 100) > 0.01) throw new UserError(`Partner equity total is ${tot}%. It must be 100%.`);
+  }
+  if ((doctype === 'Purchase Receipt' || doctype === 'Delivery Order') && modules().fleet) {
+    const t = doc.transport_type || (doctype === 'Delivery Order' ? 'Own Fleet' : 'Vendor Delivered');
+    doc.transport_type = t;
+    const blank = v => v === '' || v == null;
+    const chargeF = doctype === 'Delivery Order' ? 'freight_charges' : 'trip_charge';
+    if (t === 'Own Fleet') {
+      if (!doc.fleet) throw new UserError('Select the Own Fleet / Vehicle');
+      if (!doc.driver) doc.driver = value('Fleet', doc.fleet, 'default_driver');
+      if (!doc.driver) throw new UserError('Select the Driver');
+      if (blank(doc[chargeF])) throw new UserError(doctype === 'Delivery Order' ? 'Enter Freight / Rent Received for this round (0 if free)' : 'Enter Trip Charge for this round (0 if none)');
+      doc.hired_vehicle = null; doc.hire_driver = null; doc.hire_rent = null;
+    } else if (t === 'Hired Vehicle') {
+      if (!doc.hired_vehicle) throw new UserError('Select the Hired Vehicle (add it once in Fleet › Hired Vehicles)');
+      if (blank(doc.hire_rent)) throw new UserError('Enter Rent Paid for this round');
+      doc.fleet = null; doc.driver = null; doc[chargeF] = null; doc.start_odometer = null; doc.end_odometer = null;
+    } else {
+      doc.fleet = null; doc.driver = null; doc[chargeF] = null; doc.hired_vehicle = null; doc.hire_driver = null; doc.hire_rent = null; doc.start_odometer = null; doc.end_odometer = null;
+    }
+  }
+  if (doctype === 'Driver Salary') {
+    if (!/^\d{4}-\d{2}$/.test(doc.salary_month || '')) throw new UserError('Salary Month must be like 2026-12');
+    if (!doc.fleet) doc.fleet = value('Driver', doc.driver, 'default_fleet') || null;
+    doc.net_pay = r2((+doc.basic || 0) + (+doc.allowance || 0) - (+doc.deduction || 0));
+    const dup = db.prepare(`SELECT name FROM ${tbl('Driver Salary')} WHERE driver=? AND salary_month=? AND docstatus=1 AND name<>?`).get(doc.driver, doc.salary_month, doc.name || '');
+    if (dup) throw new UserError(`Salary of ${doc.salary_month} already paid to ${doc.driver} (${dup.name})`);
   }
   if (doctype === 'Fleet Expense') {
     if (doc.paid_by === 'Driver (reimburse)' && !doc.driver) throw new UserError('Select the Driver who paid (for reimbursement)');
@@ -333,8 +373,11 @@ function fleetProfit(fleet, from, to) {
   const a = [fleet, from || '0000-01-01', to || '9999-12-31'];
   const freight = db.prepare(`SELECT COALESCE(SUM(freight_charges),0) v FROM ${tbl('Delivery Order')} WHERE docstatus=1 AND fleet=? AND posting_date BETWEEN ? AND ?`).get(...a).v;
   const other = db.prepare(`SELECT COALESCE(SUM(amount),0) v FROM ${tbl('Fleet Income')} WHERE docstatus=1 AND fleet=? AND posting_date BETWEEN ? AND ?`).get(...a).v;
+  const inward = db.prepare(`SELECT COALESCE(SUM(trip_charge),0) v FROM ${tbl('Purchase Receipt')} WHERE docstatus=1 AND fleet=? AND posting_date BETWEEN ? AND ?`).get(...a).v;
   const exp = db.prepare(`SELECT COALESCE(SUM(amount),0) v FROM ${tbl('Fleet Expense')} WHERE docstatus=1 AND fleet=? AND posting_date BETWEEN ? AND ?`).get(...a).v;
-  return { income: r2(freight + other), freight: r2(freight), other: r2(other), expense: r2(exp), net: r2(freight + other - exp) };
+  const sal = db.prepare(`SELECT COALESCE(SUM(net_pay),0) v FROM ${tbl('Driver Salary')} WHERE docstatus=1 AND fleet=? AND posting_date BETWEEN ? AND ?`).get(...a).v;
+  const fr = freight + inward;
+  return { income: r2(fr + other), freight: r2(fr), delivery: r2(freight), receiving: r2(inward), other: r2(other), expense: r2(exp + sal), salaries: r2(sal), running: r2(exp), net: r2(fr + other - exp - sal) };
 }
 
 /* ---------------- write ---------------- */
@@ -351,7 +394,14 @@ function audit(user, action, doctype, name) {
   db.prepare('INSERT INTO audit(ts,user,action,doctype,docname) VALUES(?,?,?,?,?)').run(now(), user.username, action, doctype, name);
 }
 
+let DEMO_WRITE = false;
+function demoGuard() {
+  if (DEMO_WRITE) return;
+  let n = 0; try { n = db.prepare('SELECT COUNT(*) c FROM demo_docs').get().c; } catch (e) {}
+  if (n) throw new UserError('Demo mode is read-only. Explore freely; to start real work remove the demo in Settings › Demo Data.', 423);
+}
 function save(user, doctype, doc, existingName) {
+  if (user.username !== 'system') demoGuard();
   const m = META[doctype];
   if (!m || m.child) throw new UserError('Unknown document type', 404);
   return tx(() => {
@@ -453,6 +503,7 @@ function postStock(doctype, d) {
 }
 
 function submit(user, doctype, name) {
+  demoGuard();
   return tx(() => {
     can(user, doctype, 'submit');
     const d = getDoc(doctype, name);
@@ -468,6 +519,7 @@ function submit(user, doctype, name) {
   });
 }
 function cancel(user, doctype, name) {
+  demoGuard();
   return tx(() => {
     can(user, doctype, 'cancel');
     const d = getDoc(doctype, name);
@@ -506,6 +558,7 @@ function editSubmitted(user, doctype, name) {
   return amend(user, doctype, name);
 }
 function remove(user, doctype, name) {
+  demoGuard();
   return tx(() => {
     can(user, doctype, 'delete');
     const d = getDoc(doctype, name);
@@ -528,6 +581,21 @@ function remove(user, doctype, name) {
 
 /* ---------------- seed ---------------- */
 function ensureBase() {
+  // upgrade from <=1.6: old documents get their transport type
+  db.prepare(`UPDATE ${tbl('Delivery Order')} SET transport_type=CASE WHEN fleet IS NOT NULL AND fleet<>'' THEN 'Own Fleet' ELSE 'Customer Pickup' END WHERE transport_type IS NULL`).run();
+  db.prepare(`UPDATE ${tbl('Purchase Receipt')} SET transport_type='Vendor Delivered' WHERE transport_type IS NULL`).run();
+  // new doctypes (1.7): roles that handle Fleet Expenses get Driver Salary + Hired Vehicle (drivers: read own only)
+  const RP = tbl('Role Permission');
+  for (const nd of ['Driver Salary', 'Hired Vehicle']) {
+    for (const p of db.prepare(`SELECT * FROM ${RP} WHERE parenttype='Role' AND doctype='Fleet Expense'`).all()) {
+      if (db.prepare(`SELECT 1 FROM ${RP} WHERE parent=? AND parenttype='Role' AND doctype=?`).get(p.parent, nd)) continue;
+      const idx = db.prepare(`SELECT COALESCE(MAX(idx),0)+1 i FROM ${RP} WHERE parent=? AND parenttype='Role'`).get(p.parent).i;
+      const ro = p.own_only ? 1 : 0;
+      if (ro && nd === 'Hired Vehicle') continue;
+      db.prepare(`INSERT INTO ${RP}(parent,parenttype,parentfield,idx,doctype,p_read,p_create,p_write,p_submit,p_cancel,p_delete,own_only) VALUES(?,'Role','permissions',?,?,?,?,?,?,?,?,?)`)
+        .run(p.parent, idx, nd, p.p_read, ro ? 0 : p.p_create, ro ? 0 : p.p_write, ro ? 0 : p.p_submit, ro ? 0 : p.p_cancel, ro ? 0 : p.p_delete, p.own_only);
+    }
+  }
   // Manager role: everything except users/roles, all reports, network settings
   if (!exists('Role', 'Manager')) {
     db.prepare(`INSERT INTO ${tbl('Role')}(name,docstatus,owner,created,modified,role_name,all_reports,network_access) VALUES('Manager',0,'system',?,?,'Manager',1,1)`).run(now(), now());
@@ -535,20 +603,23 @@ function ensureBase() {
     for (const d of DOCTYPES) if (d !== 'User' && d !== 'Role')
       db.prepare(`INSERT INTO ${tbl('Role Permission')}(parent,parenttype,parentfield,idx,doctype,p_read,p_create,p_write,p_submit,p_cancel,p_delete,own_only) VALUES('Manager','Role','permissions',?,?,1,1,1,1,1,1,0)`).run(++i, d);
   }
-  if (!exists('Warehouse', 'Recycle / Scrap')) db.prepare(`INSERT INTO ${tbl('Warehouse')}(name,docstatus,owner,created,modified,warehouse_name,warehouse_type) VALUES(?,0,'system',?,?,?,?)`).run('Recycle / Scrap', now(), now(), 'Recycle / Scrap', 'Scrap / Recycle');
+}
+// first-run setup: an install that already has data (upgrade / Windows re-install) never sees the wizard
+function setupState() {
+  const s = getSingle('setup', { done: 0 });
+  if (!s.done && !s.after_demo) {
+    const has = db.prepare(`SELECT (SELECT COUNT(*) FROM ${tbl('Item')}) + (SELECT COUNT(*) FROM ${tbl('Warehouse')}) + (SELECT COUNT(*) FROM sle) c`).get().c + TX.reduce((s, dt) => s + db.prepare(`SELECT COUNT(*) c FROM ${tbl(dt)}`).get().c, 0);
+    if (has > 0 || (getSingle('company').company_name || 'My Company') !== 'My Company') { s.done = 1; s.auto = 1; setSingle('setup', s); }
+  }
+  return s;
 }
 function seed() {
   db.exec('CREATE TABLE IF NOT EXISTS demo_docs(seq INTEGER PRIMARY KEY AUTOINCREMENT, doctype TEXT, name TEXT)');
   if (db.prepare(`SELECT COUNT(*) c FROM ${tbl('User')}`).get().c) return ensureBase();
   const sys = { username: 'system', is_admin: 1, warehouses: [], drivers: [], perms: new Proxy({}, { get: () => ({ read: 1, create: 1, write: 1, submit: 1, cancel: 1, delete: 1 }) }) };
   const mk = (dt, d) => { try { save(sys, dt, d); } catch (e) { console.error('seed', dt, e.message); } };
-  for (const u of ['kg', 'Nos', 'Liter', '1kg Pack', '5kg Bag', '10kg Bag', '20kg Bag', '25kg Bag', '50kg Bag', 'Drum', 'Pallet', 'Carton']) mk('UoM', { uom_name: u });
+  for (const u of ['kg', 'Meter', 'Nos', 'Liter', 'Roll', 'Bag', 'Carton', 'Drum', 'Pallet']) mk('UoM', { uom_name: u });
   for (const g of ['Raw Material', 'Finished Goods', 'Packing Material']) mk('Item Group', { group_name: g });
-  mk('Warehouse', { warehouse_name: 'Warehouse1', warehouse_type: 'Raw Material' });
-  mk('Warehouse', { warehouse_name: 'Warehouse2', warehouse_type: 'Raw Material' });
-  mk('Warehouse', { warehouse_name: 'Production', warehouse_type: 'Production' });
-  mk('Warehouse', { warehouse_name: 'Finished Warehouse1', warehouse_type: 'Finished Goods' });
-  mk('Warehouse', { warehouse_name: 'Finished Warehouse2', warehouse_type: 'Finished Goods' });
   const et = [['Fuel', 'Fuel'], ['Engine Oil', 'Oil & Lubricants'], ['Gear Oil', 'Oil & Lubricants'], ['Grease', 'Oil & Lubricants'], ['Oil Filter', 'Filters', 10000], ['Air Filter', 'Filters'], ['Fuel Filter', 'Filters'],
     ['Tyres', 'Tyres'], ['Tyre Repair / Puncture', 'Tyres'], ['Meter / Odometer Repair', 'Maintenance'], ['Battery', 'Maintenance'], ['Workshop / Repair', 'Maintenance'], ['Brake Service', 'Maintenance'],
     ['Washing', 'Maintenance'], ['Toll / Parking', 'Trip'], ['Driver Food / Allowance', 'Trip'], ['Registration / Istimara', 'Documents'], ['Insurance', 'Documents'], ['Fahas / Inspection', 'Documents'], ['Other', 'Other']];
@@ -572,5 +643,5 @@ function seed() {
 module.exports = {
   open, close, get db() { return db; }, DATA, DB_PATH, META, TX, DOCTYPES, tbl, q, today, now, UserError,
   hashPw, checkPw, getSingle, setSingle, getDoc, exists, value, userInfo, can, ownFilter, checkOwn, list, linkSearch,
-  save, submit, cancel, amend, editSubmitted, remove, uomFactor, fleetProfit, avgRate, modules, doctypeOn, hiddenFields, MODULES, MOD_DEF, nextName, balance, statusOf, audit, r2,
+  save, submit, cancel, amend, editSubmitted, remove, uomFactor, fleetProfit, avgRate, modules, normModules, doctypeOn, hiddenFields, setupState, setDemoWrite: v => { DEMO_WRITE = v; }, MODULES, MOD_DEF, nextName, balance, statusOf, audit, r2,
 };

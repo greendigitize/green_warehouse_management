@@ -93,7 +93,7 @@ dt('Item', { module: 'Inventory', label: 'Items', key: 'item_code', title: 'item
   { f: 'track_packages', t: 'check', l: 'Track stock by package (5kg bags, drums, pallets kept separate)' },
   { f: 'disabled', t: 'check', l: 'Disabled' },
   { f: 'image', t: 'image', l: 'Image' },
-  { f: 'uoms', t: 'table', o: 'Item UoM', l: 'Multi Units / Packages (1kg, 5kg, 10kg, 20kg, Drum, Pallet)' },
+  { f: 'uoms', t: 'table', o: 'Item UoM', l: 'Multi Units / Packages (Bag 50kg, Roll 100m, Drum, Pallet...)' },
 ], list: ['item_code', 'item_name', 'item_type', 'stock_uom'] });
 dt('Warehouse', { module: 'Inventory', label: 'Warehouses', key: 'warehouse_name', fields: [
   { f: 'warehouse_name', t: 'data', l: 'Warehouse Name', req: 1 },
@@ -136,9 +136,17 @@ dt('Driver', { module: 'Fleet', label: 'Drivers', key: 'driver_name', fields: [
   { f: 'license_no', t: 'data', l: 'License No' },
   { f: 'license_expiry', t: 'date', l: 'License Expiry' },
   { f: 'default_fleet', t: 'link', o: 'Fleet', l: 'Default Fleet' },
+  { f: 'monthly_salary', t: 'currency', l: 'Monthly Salary' },
   { f: 'user', t: 'link', o: 'User', l: 'Login User (driver self-service)' },
   { f: 'status', t: 'select', l: 'Status', opts: 'Active\nInactive', d: 'Active' },
-], list: ['driver_name', 'phone', 'default_fleet', 'status'] });
+], list: ['driver_name', 'phone', 'default_fleet', 'monthly_salary', 'status'] });
+dt('Hired Vehicle', { module: 'Fleet', label: 'Hired Vehicles (outside / rent)', key: 'vehicle_no', fields: [
+  { f: 'vehicle_no', t: 'data', l: 'Vehicle / Plate No', req: 1 },
+  { f: 'transporter', t: 'data', l: 'Transporter / Owner' },
+  { f: 'phone', t: 'data', l: 'Phone' },
+  { f: 'vehicle_type', t: 'select', l: 'Vehicle Type', opts: 'Truck\nPickup\nVan\nTrailer\nContainer\nOther' },
+  { f: 'notes', t: 'text', l: 'Notes' },
+], list: ['vehicle_no', 'transporter', 'phone', 'vehicle_type'] });
 dt('Expense Type', { module: 'Fleet', label: 'Expense Types', key: 'expense_type', fields: [
   { f: 'expense_type', t: 'data', l: 'Expense Type', req: 1 },
   { f: 'category', t: 'select', l: 'Category', opts: 'Fuel\nOil & Lubricants\nFilters\nTyres\nMaintenance\nTrip\nDocuments\nOther' },
@@ -147,45 +155,54 @@ dt('Expense Type', { module: 'Fleet', label: 'Expense Types', key: 'expense_type
 dt('BOM', { module: 'Manufacturing', label: 'Bill of Materials (Recipe with scrap)', key: 'bom_name', fields: [
   { f: 'bom_name', t: 'data', l: 'Recipe Name', req: 1 },
   { f: 'item', t: 'link', o: 'Item', l: 'Finished Product', req: 1 },
-  { f: 'qty', t: 'float', l: 'Batch Size (total input, base unit)', req: 1, d: 1000 },
+  { f: 'qty', t: 'float', l: 'Batch Output (finished base unit, before scrap)', req: 1, d: 1000 },
   { f: 'is_active', t: 'check', l: 'Active', d: 1 },
   { f: 'items', t: 'table', o: 'BOM Item', l: 'Raw Materials (RM1 + RM2 + RM3 + recycled scrap)' },
   { f: 'scrap_type', t: 'select', l: 'Scrap Method', opts: 'None\nPercentage\nFixed Qty', d: 'None' },
-  { f: 'scrap_value', t: 'float', l: 'Scrap % or Fixed Qty (per batch)' },
+  { f: 'scrap_value', t: 'float', l: 'Scrap % of raw input, or Fixed Qty per batch' },
   { f: 'scrap_item', t: 'link', o: 'Item', l: 'Scrap Item (goes to Recycle)' },
   { f: 'scrap_warehouse', t: 'link', o: 'Warehouse', l: 'Scrap / Recycle Warehouse' },
 ], list: ['bom_name', 'item', 'qty', 'scrap_type', 'scrap_value'] });
 
 /* ---------------- Transactions ---------------- */
-dt('Purchase Receipt', { module: 'Purchase', label: 'Goods Receipts (stock in from vendor)', dname: 'Goods Receipt', submittable: 1, series: 'PR-', print: 1, fields: [
+dt('Purchase Receipt', { module: 'Purchase', label: 'Goods Receipts (stock in from vendor)', dname: 'Goods Receipt', submittable: 1, series: 'PR-', print: 1, own: 'driver', fields: [
   { f: 'posting_date', t: 'date', l: 'Date', req: 1, d: '@today' },
   { f: 'vendor', t: 'link', o: 'Vendor', l: 'Vendor', req: 1 },
   { f: 'bill_no', t: 'data', l: 'Vendor Bill No' },
-  { f: 'default_warehouse', t: 'link', o: 'Warehouse', l: 'Default Warehouse (fills rows)' },
+  { f: 'default_warehouse', t: 'link', o: 'Warehouse', l: 'Receive in Warehouse (fills rows)' },
   { f: 'items', t: 'table', o: 'Purchase Item', l: 'Items' },
   { f: 'total', t: 'currency', l: 'Total', ro: 1 },
+  { f: 'transport_type', t: 'select', l: 'Transport', opts: 'Vendor Delivered\nOwn Fleet\nHired Vehicle', d: 'Vendor Delivered', req: 1 },
+  { f: 'fleet', t: 'link', o: 'Fleet', l: 'Own Fleet / Vehicle' },
+  { f: 'driver', t: 'link', o: 'Driver', l: 'Driver' },
+  { f: 'trip_charge', t: 'currency', l: 'Trip Charge (own fleet, per round)' },
+  { f: 'hired_vehicle', t: 'link', o: 'Hired Vehicle', l: 'Hired Vehicle' },
+  { f: 'hire_driver', t: 'data', l: 'Hired Driver Name / Phone' },
+  { f: 'hire_rent', t: 'currency', l: 'Rent Paid (per round)' },
+  { f: 'start_odometer', t: 'float', l: 'Start Odometer' },
+  { f: 'end_odometer', t: 'float', l: 'End Odometer' },
   { f: 'attachment', t: 'image', l: 'Bill Image' },
   { f: 'remarks', t: 'text', l: 'Remarks' },
-], list: ['name', 'posting_date', 'vendor', 'total', 'status'] });
+], list: ['name', 'posting_date', 'vendor', 'transport_type', 'total', 'status'] });
 dt('Stock Transfer', { module: 'Inventory', label: 'Stock Transfers', submittable: 1, series: 'ST-', print: 1, fields: [
   { f: 'posting_date', t: 'date', l: 'Date', req: 1, d: '@today' },
-  { f: 'purpose', t: 'select', l: 'Purpose', opts: 'Material Transfer\nTransfer to Production\nTransfer between Finished Warehouses', d: 'Material Transfer' },
+  { f: 'purpose', t: 'select', l: 'Purpose', opts: 'Material Transfer\nTransfer to Production\nTransfer between Finished Warehouses\nRecycle back to Raw Store', d: 'Material Transfer' },
   { f: 'items', t: 'table', o: 'Transfer Item', l: 'Items' },
   { f: 'remarks', t: 'text', l: 'Remarks' },
 ], list: ['name', 'posting_date', 'purpose', 'status'] });
 dt('Production Order', { module: 'Manufacturing', label: 'Production Orders', submittable: 1, series: 'MO-', print: 1, fields: [
   { f: 'posting_date', t: 'date', l: 'Date', req: 1, d: '@today' },
   { f: 'bom', t: 'link', o: 'BOM', l: 'Recipe / BOM (fills raw materials + scrap)' },
-  { f: 'batch_qty', t: 'float', l: 'Batch Qty (total input, base unit)' },
-  { f: 'raw_items', t: 'table', o: 'Production Raw', l: 'Raw Materials Consumed (Warehouse1 / Warehouse2 / Production / Recycle)' },
+  { f: 'batch_qty', t: 'float', l: 'Planned Output (finished base unit, before scrap)' },
+  { f: 'raw_items', t: 'table', o: 'Production Raw', l: 'Raw Materials Consumed (from any raw / production / recycle warehouse)' },
   { f: 'scrap_type', t: 'select', l: 'Scrap Method', opts: 'None\nPercentage\nFixed Qty', d: 'None' },
   { f: 'scrap_value', t: 'float', l: 'Scrap % or Fixed Qty' },
   { f: 'scrap_item', t: 'link', o: 'Item', l: 'Scrap Item' },
   { f: 'scrap_warehouse', t: 'link', o: 'Warehouse', l: 'Scrap goes to (Recycle Warehouse)' },
-  { f: 'total_input', t: 'float', l: 'Total Input (base)', ro: 1 },
+  { f: 'total_input', t: 'float', l: 'Total Raw Input (base)', ro: 1 },
   { f: 'scrap_qty', t: 'float', l: 'Scrap Qty (base)', ro: 1 },
-  { f: 'expected_output', t: 'float', l: 'Expected Finished (input - scrap)', ro: 1 },
-  { f: 'finished_items', t: 'table', o: 'Production Output', l: 'Finished Output (packages: 1kg, 5kg, 10kg, 20kg, Drum, Pallet)' },
+  { f: 'expected_output', t: 'float', l: 'Expected Finished (after scrap)', ro: 1 },
+  { f: 'finished_items', t: 'table', o: 'Production Output', l: 'Finished Output (any package: Roll, Bag, Drum, Pallet...)' },
   { f: 'total_output', t: 'float', l: 'Actual Finished (base)', ro: 1 },
   { f: 'process_loss', t: 'float', l: 'Difference / Process Loss (base)', ro: 1 },
   { f: 'unit_cost', t: 'currency', l: 'Finished Cost per base unit', ro: 1 },
@@ -194,20 +211,24 @@ dt('Production Order', { module: 'Manufacturing', label: 'Production Orders', su
 dt('Delivery Order', { module: 'Sales', label: 'Delivery Orders', submittable: 1, series: 'DO-', print: 1, own: 'driver', fields: [
   { f: 'posting_date', t: 'date', l: 'Date', req: 1, d: '@today' },
   { f: 'customer', t: 'link', o: 'Customer', l: 'Customer', req: 1 },
-  { f: 'fleet', t: 'link', o: 'Fleet', l: 'Fleet / Vehicle', req: 1 },
-  { f: 'driver', t: 'link', o: 'Driver', l: 'Driver', req: 1 },
-  { f: 'default_warehouse', t: 'link', o: 'Warehouse', l: 'From Finished Warehouse (fills rows)' },
+  { f: 'default_warehouse', t: 'link', o: 'Warehouse', l: 'From Warehouse (fills rows)' },
   { f: 'destination', t: 'data', l: 'Destination / Route' },
   { f: 'items', t: 'table', o: 'Delivery Item', l: 'Items' },
   { f: 'total', t: 'currency', l: 'Goods Value', ro: 1 },
-  { f: 'freight_charges', t: 'currency', l: 'Freight / Trip Income (Fleet)' },
+  { f: 'transport_type', t: 'select', l: 'Transport', opts: 'Own Fleet\nHired Vehicle\nCustomer Pickup', d: 'Own Fleet', req: 1 },
+  { f: 'fleet', t: 'link', o: 'Fleet', l: 'Own Fleet / Vehicle' },
+  { f: 'driver', t: 'link', o: 'Driver', l: 'Driver' },
+  { f: 'freight_charges', t: 'currency', l: 'Freight / Rent Received (per round)' },
+  { f: 'hired_vehicle', t: 'link', o: 'Hired Vehicle', l: 'Hired Vehicle' },
+  { f: 'hire_driver', t: 'data', l: 'Hired Driver Name / Phone' },
+  { f: 'hire_rent', t: 'currency', l: 'Rent Paid (per round)' },
   { f: 'start_odometer', t: 'float', l: 'Start Odometer' },
   { f: 'end_odometer', t: 'float', l: 'End Odometer' },
   { f: 'delivery_status', t: 'select', l: 'Delivery Status', opts: 'Pending\nOn the Way\nDelivered', d: 'Pending' },
   { f: 'receiver_name', t: 'data', l: 'Received By' },
   { f: 'pod_image', t: 'image', l: 'Proof of Delivery' },
   { f: 'remarks', t: 'text', l: 'Remarks' },
-], list: ['name', 'posting_date', 'customer', 'fleet', 'driver', 'delivery_status', 'status'] });
+], list: ['name', 'posting_date', 'customer', 'transport_type', 'fleet', 'delivery_status', 'status'] });
 dt('Stock Adjustment', { module: 'Inventory', label: 'Stock Adjustment / Opening Stock', submittable: 1, series: 'SA-', fields: [
   { f: 'posting_date', t: 'date', l: 'Date', req: 1, d: '@today' },
   { f: 'purpose', t: 'select', l: 'Purpose', opts: 'Opening Stock\nStock Count Correction\nDamage / Wastage', d: 'Opening Stock' },
@@ -236,6 +257,18 @@ dt('Driver Reimbursement', { module: 'Fleet', label: 'Driver Reimbursements', su
   { f: 'reference', t: 'data', l: 'Reference No' },
   { f: 'remarks', t: 'text', l: 'Remarks' },
 ], list: ['name', 'posting_date', 'driver', 'amount', 'status'] });
+dt('Driver Salary', { module: 'Fleet', label: 'Driver Salaries', submittable: 1, series: 'DS-', print: 1, own: 'driver', fields: [
+  { f: 'posting_date', t: 'date', l: 'Payment Date', req: 1, d: '@today' },
+  { f: 'driver', t: 'link', o: 'Driver', l: 'Driver', req: 1 },
+  { f: 'salary_month', t: 'data', l: 'Salary Month (e.g. 2026-12)', req: 1 },
+  { f: 'fleet', t: 'link', o: 'Fleet', l: 'Fleet (cost goes to this vehicle)' },
+  { f: 'basic', t: 'currency', l: 'Basic Salary', req: 1 },
+  { f: 'allowance', t: 'currency', l: 'Allowances / Overtime' },
+  { f: 'deduction', t: 'currency', l: 'Deductions / Advance' },
+  { f: 'net_pay', t: 'currency', l: 'Net Paid', ro: 1 },
+  { f: 'payment_mode', t: 'select', l: 'Payment Mode', opts: 'Cash\nBank Transfer\nCheque', d: 'Cash' },
+  { f: 'remarks', t: 'text', l: 'Remarks' },
+], list: ['name', 'posting_date', 'driver', 'salary_month', 'net_pay', 'status'] });
 dt('Fleet Income', { module: 'Fleet', label: 'Fleet Income (other trips / rent)', submittable: 1, series: 'FI-', fields: [
   { f: 'posting_date', t: 'date', l: 'Date', req: 1, d: '@today' },
   { f: 'fleet', t: 'link', o: 'Fleet', l: 'Fleet', req: 1 },

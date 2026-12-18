@@ -37,11 +37,11 @@ const P = {
 const ic = (n, c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c || '#fff'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[n] || P.doc}</svg>`;
 
 const MODS = [
-  { k: 'Inventory', l: 'Inventory', c: '#1e8a57', i: 'box', dts: ['Item', 'Warehouse', 'Stock Transfer', 'Stock Adjustment', 'UoM', 'Item Group'], reps: ['stock_balance', 'stock_ledger', 'item_summary', 'warehouse_summary', 'warehouse_movement', 'reorder'] },
-  { k: 'Purchase', l: 'Receiving', c: '#2874a6', i: 'cart', dts: ['Purchase Receipt', 'Vendor'], reps: ['stock_balance'] },
-  { k: 'Manufacturing', l: 'Manufacturing', c: '#7d3c98', i: 'factory', dts: ['Production Order', 'BOM', 'Stock Transfer'], reps: ['production', 'stock_balance'] },
-  { k: 'Sales', l: 'Delivery', c: '#d35400', i: 'deliver', dts: ['Delivery Order', 'Customer'], reps: ['deliveries'] },
-  { k: 'Fleet', l: 'Fleet', c: '#b03a2e', i: 'truck', dts: ['Fleet Expense', 'Fleet', 'Driver', 'Driver Reimbursement', 'Fleet Income', 'Partner Transaction', 'Partner', 'Expense Type', 'Customer'], reps: ['fleet_expenses', 'fleet_profit', 'partner_equity', 'driver_reimbursement', 'service_due', 'deliveries'] },
+  { k: 'Inventory', l: 'Inventory', c: '#1e8a57', i: 'box', dts: ['Item', 'Warehouse', 'Stock Transfer', 'Stock Adjustment', 'UoM', 'Item Group'] },
+  { k: 'Purchase', l: 'Receiving', c: '#2874a6', i: 'cart', dts: ['Purchase Receipt', 'Vendor'] },
+  { k: 'Manufacturing', l: 'Manufacturing', c: '#7d3c98', i: 'factory', dts: ['Production Order', 'BOM', 'Stock Transfer'] },
+  { k: 'Sales', l: 'Delivery', c: '#d35400', i: 'deliver', dts: ['Delivery Order', 'Customer'] },
+  { k: 'Fleet', l: 'Fleet', c: '#b03a2e', i: 'truck', dts: ['Fleet Expense', 'Fleet', 'Driver', 'Driver Salary', 'Driver Reimbursement', 'Hired Vehicle', 'Fleet Income', 'Partner Transaction', 'Partner', 'Expense Type', 'Customer'] },
   { k: 'Reports', l: 'Reports', c: '#117a8b', i: 'chart' },
   { k: 'Settings', l: 'Settings', c: '#566573', i: 'gear' },
 ];
@@ -76,13 +76,20 @@ function fmt(v, t) {
 }
 const meta = dt => ME.meta[dt];
 const dn = dt => (ME.meta[dt] && ME.meta[dt].dname) || dt; // display name (e.g. Purchase Receipt -> Goods Receipt)
-const perm = (dt, p) => ME.user.perms[dt] && ME.user.perms[dt][p];
+const perm = (dt, p) => ME.user.perms[dt] && ME.user.perms[dt][p] && !(ME.demo_mode && p !== 'read'); // demo is read-only
 const fieldOf = (dt, f) => (meta(dt).fields.find(x => x.f === f) || { t: 'data', l: f === 'name' ? 'ID' : f === 'status' ? 'Status' : f });
 const short = l => String(l || '').replace(/\s*\(.*\)/, '');
 const sub = l => (String(l || '').match(/\((.*)\)/) || [, ''])[1];
 const titleH = l => `${esc(short(l))}${sub(l) ? `<small class="h-sub">${esc(sub(l))}</small>` : ''}`;
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60e3).toISOString().slice(0, 10);
 
+// module levels: Receiving / Delivery / Fleet move together; Manufacturing needs all of them; Inventory is the base
+function modCascade(g, k, on) {
+  const grp = ['purchase', 'delivery', 'fleet'];
+  g('inventory').checked = true;
+  if (k === 'manufacturing' && on) grp.forEach(x => g(x).checked = true);
+  if (grp.includes(k)) { grp.forEach(x => g(x).checked = on); if (!on) g('manufacturing').checked = false; }
+}
 /* ---------------- shell: topbar + left sidebar (ERPNext style) + workpage ---------------- */
 const SETTINGS_LINKS = () => (ME.user.is_admin ? [['company', 'Company'], ['modules', 'Modules On / Off'], ['users', 'Users & Roles'], ['templates', 'Print Templates (Excel)'], ['backup', 'Backup'], ['demo', 'Demo Data'], ['security', 'Security & Recovery Key'], ['reset', 'Reset Data'], ['audit', 'Audit Log']] : []).concat(ME.user.network ? [['network', 'Network: LAN + World Wide']] : []).concat(ME.user.is_admin ? [['updates', 'Updates']] : []).concat([['password', 'My Password']]);
 let OPEN = null, CUR = null; // expanded head, active route key
@@ -90,8 +97,6 @@ function sideLinks(m) {
   if (m.k === 'Settings') return SETTINGS_LINKS().map(([k, l]) => ({ h: '#/settings/' + k, l, key: 'settings/' + k }));
   if (m.k === 'Reports') return ME.reports.map(r => ({ h: '#/report/' + r.name, l: r.label.replace(/\s*\(.*\)/, ''), key: 'report/' + r.name }));
   const out = m.dts.filter(d => meta(d) && perm(d, 'read') && !(m.k === 'Fleet' && d === 'Customer' && ME.modules.delivery)).map(d => ({ h: '#/list/' + enc(d), l: (meta(d).label || d).replace(/\s*\(.*\)/, ''), key: 'list/' + d }));
-  const reps = (m.reps || []).map(r => ME.reports.find(x => x.name === r)).filter(Boolean);
-  if (reps.length) out.push({ sep: 'Reports' }, ...reps.map(r => ({ h: '#/report/' + r.name, l: r.label.replace(/\s*\(.*\)/, ''), key: 'report/' + r.name })));
   return out;
 }
 function ensureShell() {
@@ -311,7 +316,7 @@ async function renderHome() {
     const d = await api('GET', '/api/dashboard');
     if (ME.user.is_admin) api('GET', '/api/update-check').then(u => { if (u.update) $('#demo-note').insertAdjacentHTML('afterbegin', `<div class="notice" style="border-left-color:#16a34a"><span>⬆ <b>New version ${esc(u.latest)}</b> is available (you have ${esc(u.current)}). Download, run setup on the same folder – data stays.</span><a class="btn sm p" href="${esc(u.url)}" target="_blank">Download update</a></div>`); }).catch(() => {});
     if (d.demo) $('#demo-note').innerHTML = d.demo.loaded
-      ? `<div class="notice"><span>🧪 <b>Demo data is loaded</b> in company "${esc(d.demo.info.company || '')}". Explore freely — remove it any time.</span><a class="btn sm" href="#/settings/demo">Remove demo</a></div>`
+      ? `<div class="notice"><span>🧪 <b>Demo mode (read-only)</b> — company "${esc(d.demo.info.company || '')}". Explore every screen and report. To start real work remove the demo; setup then opens for your own company.</span><a class="btn sm" href="#/settings/demo">Remove demo</a></div>`
       : (!d.demo.total_transactions ? `<div class="notice"><span>👋 <b>New company.</b> Want to explore with sample data first? Choose the company and load demo data — remove it later from Settings.</span><a class="btn sm p" href="#/settings/demo">Load demo data</a></div>` : '');
     if (d.chart) $('#chart').innerHTML = chartSvg(d.chart);
     if (d.tb) $('#tbp').innerHTML = tbPanel(d.tb); else $('#tbp').remove();
@@ -340,11 +345,10 @@ async function renderModule(k) {
   const dts = m.dts.filter(d => meta(d) && perm(d, 'read') && !(m.k === 'Fleet' && d === 'Customer' && ME.modules.delivery));
   const tx = dts.filter(d => meta(d).submittable), ms = dts.filter(d => !meta(d).submittable);
   const card = d => `<a class="sc" href="#/list/${enc(d)}"><span class="sci">${ic((DTI[d] || ['doc'])[0], '#374151')}</span><span class="sct"><b>${esc((meta(d).label || d).replace(/\s*\(.*\)/, ''))}</b><small data-c="${esc(d)}">&nbsp;</small></span>${perm(d, 'create') ? `<span class="scn" data-new="${esc(d)}" title="New">+</span>` : ''}</a>`;
-  const reps = (m.reps || []).map(r => ME.reports.find(x => x.name === r)).filter(Boolean);
   shell([['Home', '#/'], [m.l]], `<div class="ph"><div><h1>${m.l}</h1><p>Workspace</p></div></div>
    ${tx.length ? `<h2 class="sec">Transactions</h2><div class="scs">${tx.map(card).join('')}</div>` : ''}
    ${ms.length ? `<h2 class="sec">Masters &amp; Setup</h2><div class="scs">${ms.map(card).join('')}</div>` : ''}
-   ${reps.length ? `<h2 class="sec">Reports</h2><div class="scs">${reps.map(r => `<a class="sc" href="#/report/${r.name}"><span class="sci">${ic('chart', '#374151')}</span><span class="sct"><b>${esc(r.label.replace(/\s*\(.*\)/, ''))}</b><small>${esc(r.category)}</small></span></a>`).join('')}</div>` : ''}`, 'm/' + k);
+`, 'm/' + k);
   $$('#pg [data-new]').forEach(b => b.onclick = e => { e.preventDefault(); go(`#/form/${enc(b.dataset.new)}/new`); });
   try {
     const c = await api('GET', '/api/counts?dts=' + enc(JSON.stringify(dts)));
@@ -386,12 +390,18 @@ async function renderList(dt, qs) {
 }
 
 /* ---------------- form ---------------- */
+function TRANSPORT(charge) {
+  const own = d => d.transport_type === 'Own Fleet', hire = d => d.transport_type === 'Hired Vehicle';
+  return { fleet: own, driver: own, [charge]: own, start_odometer: own, end_odometer: own, hired_vehicle: hire, hire_driver: hire, hire_rent: hire };
+}
 const DEP = {
   'Partner Transaction': { basis: d => d.transaction_type === 'Withdrawal', percentage: d => d.transaction_type === 'Withdrawal' && d.basis === 'Percentage of Profit Share', from_date: d => d.transaction_type === 'Withdrawal' && d.basis === 'Percentage of Profit Share', to_date: d => d.transaction_type === 'Withdrawal' && d.basis === 'Percentage of Profit Share' },
   'Fleet Expense': { partner: d => d.paid_by === 'Partner' },
   'User': { warehouses: d => !+d.is_admin },
+  'Purchase Receipt': TRANSPORT('trip_charge'),
+  'Delivery Order': TRANSPORT('freight_charges'),
 };
-const RERENDER = new Set(['transaction_type', 'basis', 'paid_by', 'is_admin']);
+const RERENDER = new Set(['transaction_type', 'basis', 'paid_by', 'is_admin', 'transport_type']);
 let F = null; // current form state
 
 async function renderForm(dt, name, qs) {
@@ -438,11 +448,14 @@ function drawForm() {
 function hint() {
   const { dt, doc } = F;
   const h = {
-    'Production Order': 'Select a Recipe (BOM) + Batch Qty → raw materials and scrap rule are filled. Click <b>Save</b>: Scrap Qty (fixed or %) and Expected Finished are calculated. On Submit the scrap goes to the Recycle warehouse, from where it is used again in the next BOM. Finished output can be in any package (1kg, 5kg, 20kg, Drum, Pallet).',
-    BOM: 'Batch Size = total input of one batch. Scrap: <b>Percentage</b> (e.g. 12% of input) or <b>Fixed Qty</b>. Scrap goes to the Recycle warehouse; add the scrap item as a raw material row to use recycled scrap again. Scrap bought from outside: Purchase Receipt into the Recycle warehouse.',
+    'Production Order': 'Select a Recipe (BOM) + Planned Output → raw materials and the scrap rule are filled. <b>Save</b> calculates Scrap Qty (% of raw input or fixed) and Expected Finished (planned output minus the scrap share). On Submit the scrap goes to the Scrap / Recycle warehouse. From there it is used again in a BOM, sold with a Delivery Order, or sent back to a raw store with a Stock Transfer (Recycle back to Raw Store).',
+    BOM: 'Batch Output = finished quantity of one batch (e.g. 1000 Meter). Raw rows = what one batch consumes. Scrap: <b>Percentage</b> of the raw input (e.g. 12%) or <b>Fixed Qty</b>; it goes to the Scrap / Recycle warehouse and the finished output is reduced by the same share. Add the scrap item as a raw row to reuse recycled scrap.',
+    'Purchase Receipt': 'Transport: <b>Vendor Delivered</b> (no cost), <b>Own Fleet</b> (vehicle + driver + trip charge for this round, goes to that fleet\'s income), or <b>Hired Vehicle</b> (outside vehicle + rent paid for this round, goes to Hired Transport Rent).',
+    'Delivery Order': 'Transport: <b>Own Fleet</b> (vehicle + driver + freight / rent received for this round), <b>Hired Vehicle</b> (outside vehicle + rent paid) or <b>Customer Pickup</b>. Scrap can also be sold from the Scrap / Recycle warehouse.',
+    'Driver Salary': 'One voucher per driver per month. Net Paid = Basic + Allowances − Deductions. The salary is charged to the selected fleet (Fleet Profit & Loss, partner shares).',
     'Fleet Expense': 'Driver or staff enters the bill with photo → manager clicks <b>Approve</b>. If "Paid By = Driver", the amount becomes payable to the driver (Driver Reimbursement).',
     'Partner Transaction': 'Withdrawal can be a fixed amount, or a percentage of the partner\'s profit share for a period (Fleet income − Fleet expenses) × Equity % × %.',
-    Item: 'Base Unit = smallest stock unit (e.g. kg). Add packages below with how many base units each holds: 5kg Bag = 5, Drum = 200, Pallet = 1000. Tick "Track stock by package" for finished goods.',
+    Item: 'Base Unit = smallest stock unit (kg for yarn, Meter for fabric). Add packages below with how many base units each holds: Bag 50kg = 50, Roll 100m = 100, Bale 500m = 500. Tick "Track stock by package" for finished goods.',
     Fleet: 'Add partners with equity %. The total must be 100%. Expenses, freight income and withdrawals are calculated per partner in Reports › Partner Equity.',
     Role: 'Tick what this role can do per document. "Only Own Records" = user sees only records he created (or of his Driver).',
   }[dt];
@@ -572,6 +585,9 @@ async function trigger(f, t) {
     }
     if (f === 'driver' && d.driver && F.m.fields.some(x => x.f === 'fleet') && !d.fleet) {
       const dr = await api('GET', `/api/value/Driver/${enc(d.driver)}`); if (dr.default_fleet) { d.fleet = dr.default_fleet; return drawForm(); }
+    }
+    if (dt === 'Driver Salary' && f === 'driver' && d.driver) {
+      const dr = await api('GET', `/api/value/Driver/${enc(d.driver)}`); if (dr.monthly_salary && !+d.basic) d.basic = dr.monthly_salary; if (dr.default_fleet && !d.fleet) d.fleet = dr.default_fleet; return drawForm();
     }
     if (f === 'default_warehouse' && d.default_warehouse) { for (const r of d.items || []) if (!r.warehouse) r.warehouse = d.default_warehouse; return drawForm(); }
     if (dt === 'Production Order' && (f === 'bom' || f === 'batch_qty') && d.bom) {
@@ -753,17 +769,16 @@ async function renderSettings(sec) {
     }
     if (sec === 'modules') {
       const md = await api('GET', '/api/modules');
-      const L = [['inventory', 'Inventory', 'Items, warehouses, units / packages, transfers, opening stock, stock reports', 'box'],
-        ['purchase', 'Receiving', 'Goods receipts (stock in) from vendors (needs Inventory)', 'cart'],
-        ['manufacturing', 'Manufacturing', 'BOM with scrap / recycle, production orders (needs Inventory)', 'factory'],
-        ['delivery', 'Delivery', 'Delivery orders to customers from finished warehouses (needs Inventory)', 'deliver'],
-        ['fleet', 'Fleet', 'Vehicles, drivers, partners equity, expenses, reimbursement, fleet income', 'truck'],
-        ['prices', 'Prices & Stock Value', 'Rate / amount / stock value in Items, Purchase, Delivery and stock reports. Off = store keeper mode, quantities only (fleet amounts always stay)', 'money']];
-      sp.innerHTML = `<div class="note">Turn off what this company does not need. A module that is off is hidden everywhere (menu, home, search, reports, permissions). Its old data is <b>not deleted</b> – turn it on again and everything is back.</div>
-        <div class="panel" style="max-width:820px">${L.map(([k, t, d, i]) => `<label class="mrow"><span class="sci">${ic(i, '#374151')}</span><span class="sct"><b>${t}</b><small>${d}</small></span><span class="sw"><input type="checkbox" data-m="${k}" ${+md[k] ? 'checked' : ''}><i></i></span></label>`).join('')}</div>
+      const L = [['inventory', 'Level 1 · Inventory', 'Items, warehouses, units / packages, transfers, opening stock and stock reports. Alone it keeps only inventory records.', 'box'],
+        ['purchase', 'Level 2 · Receiving', 'Goods receipts from vendors: which material was placed in which warehouse, how it came (vendor / own fleet / hired vehicle).', 'cart'],
+        ['delivery', 'Level 2 · Delivery', 'Delivery orders to customers with own fleet, hired vehicle or customer pickup.', 'deliver'],
+        ['fleet', 'Level 2 · Fleet', 'Own vehicles, hired vehicles, drivers & salaries, expenses, partners. Receiving, Delivery and Fleet always work together.', 'truck'],
+        ['manufacturing', 'Level 3 · Manufacturing', 'BOM with scrap / recycle and production orders — start to end. Turns on everything above.', 'factory'],
+        ['prices', 'Prices & Stock Value (optional)', 'Rate / amount / stock value of goods. Off = store keeper mode, quantities only. Fleet rent per round, salaries and expenses always stay.', 'money']];
+      sp.innerHTML = `<div class="note">Choose the level this company works at. A module that is off is hidden everywhere (menu, home, search, reports, permissions). Its old data is <b>not deleted</b> – turn it on again and everything is back.</div>
+        <div class="panel" style="max-width:820px">${L.map(([k, t, d, i]) => `<label class="mrow"><span class="sci">${ic(i, '#374151')}</span><span class="sct"><b>${t}</b><small>${d}</small></span><span class="sw"><input type="checkbox" data-m="${k}" ${+md[k] ? 'checked' : ''} ${k === 'inventory' ? 'disabled' : ''}><i></i></span></label>`).join('')}</div>
         <p><button class="btn p" id="msv">💾 Save Modules</button></p>`;
-      const sync = e => { const g = k => $(`[data-m=${k}]`, sp); if (e && e.target.dataset.m !== 'inventory' && e.target.checked && ['purchase', 'manufacturing', 'delivery'].includes(e.target.dataset.m)) g('inventory').checked = true;
-        if (e && e.target.dataset.m === 'inventory' && !e.target.checked) for (const k of ['purchase', 'manufacturing', 'delivery']) g(k).checked = false; };
+      const sync = e => modCascade(k => $(`[data-m=${k}]`, sp), e.target.dataset.m, e.target.checked);
       $$('[data-m]', sp).forEach(c => c.onchange = sync);
       $('#msv').onclick = async () => { const o = {}; $$('[data-m]', sp).forEach(c => o[c.dataset.m] = c.checked ? 1 : 0); try { await api('PUT', '/api/modules', o); toast('Modules saved', 'ok'); setTimeout(() => { location.hash = '#/'; location.reload(); }, 700); } catch (e) { err(e); } };
     }
@@ -904,9 +919,55 @@ async function route() {
   if (p[0] === 'settings') return renderSettings(p[1]);
   renderHome();
 }
+/* ---------------- first-run setup wizard (fresh install only) ---------------- */
+function renderSetup(step, st) {
+  st = st || { demo: null, company_name: ME.company.company_name === 'My Company' ? '' : ME.company.company_name, currency: ME.company.currency || 'PKR', address: ME.company.address || '', phone: ME.company.phone || '', modules: { inventory: 1, purchase: 1, delivery: 1, fleet: 1, manufacturing: 1, prices: 1 },
+    warehouses: [['Raw Store 1', 'Raw Material'], ['Production 1', 'Production'], ['Finished Store 1', 'Finished Goods'], ['Scrap / Recycle', 'Scrap / Recycle']] };
+  step = step || 1;
+  const steps = ['Start', 'Company', 'Modules', 'Warehouses'];
+  const head = `<div class="wz-steps">${steps.map((s, i) => `<span class="${i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''}">${i + 1}. ${s}</span>`).join('')}</div>`;
+  let body = '';
+  if (step === 1) body = `<h2>Welcome to Green Warehouse Management</h2><p class="muted">One company, one setup. How would you like to start?</p>
+    <label class="wz-opt"><input type="radio" name="wz" value="fresh" ${st.demo === false ? 'checked' : ''}><span><b>Set up my company</b><small>Empty system. Enter your company, choose modules and warehouses. Nothing else is added.</small></span></label>
+    <label class="wz-opt"><input type="radio" name="wz" value="demo" ${st.demo ? 'checked' : ''}><span><b>Explore with demo data</b><small>"Green Digitize" fabric factory: 2 raw stores, Production 1, 3 finished stores, Scrap / Recycle, BOMs with 12% / 15% scrap, own & hired transport, driver salaries. Demo is read-only; remove it later in Settings › Demo Data and this setup opens again for your real company.</small></span></label>`;
+  if (step === 2) body = `<h2>Your company</h2><div class="grid">
+    <div class="fld"><label>Company Name *</label><input class="inp" id="wz-cn" value="${esc(st.company_name)}" autofocus></div>
+    <div class="fld"><label>Currency</label><input class="inp" id="wz-cur" value="${esc(st.currency)}" placeholder="PKR, SAR, USD"></div>
+    <div class="fld"><label>Phone</label><input class="inp" id="wz-ph" value="${esc(st.phone)}"></div>
+    <div class="fld"><label>Address</label><input class="inp" id="wz-ad" value="${esc(st.address)}"></div></div>`;
+  if (step === 3) body = `<h2>What does this company do?</h2><p class="muted">You can change this any time in Settings › Modules.</p><div class="panel">${[['inventory', 'Inventory', 'Base: items, warehouses, stock'], ['purchase', 'Receiving', 'Goods receipts from vendors'], ['delivery', 'Delivery', 'Delivery orders to customers'], ['fleet', 'Fleet', 'Own & hired vehicles, drivers, salaries, expenses'], ['manufacturing', 'Manufacturing', 'BOM, scrap / recycle, production'], ['prices', 'Prices & Stock Value', 'Optional: values of goods']].map(([k, t, d]) =>
+    `<label class="mrow"><span class="sct"><b>${t}</b><small>${d}</small></span><span class="sw"><input type="checkbox" data-m="${k}" ${+st.modules[k] ? 'checked' : ''} ${k === 'inventory' ? 'disabled' : ''}><i></i></span></label>`).join('')}</div>`;
+  if (step === 4) body = `<h2>Warehouses</h2><p class="muted">Rename, add or remove. More can be added later in Inventory › Warehouses.</p>
+    <table class="tbl"><thead><tr><th>Warehouse</th><th>Type</th><th></th></tr></thead><tbody>${st.warehouses.map((w, i) => `<tr><td><input class="inp" data-wn="${i}" value="${esc(w[0])}"></td><td><select class="inp" data-wt="${i}">${['Raw Material', 'Production', 'Finished Goods', 'Scrap / Recycle', 'Transit', 'Other'].map(o => `<option ${o === w[1] ? 'selected' : ''}>${o}</option>`).join('')}</select></td><td><button class="btn sm d" data-wd="${i}">✕</button></td></tr>`).join('')}</tbody></table>
+    <p><button class="btn sm" id="wz-add">+ Add Warehouse</button></p>`;
+  APP().innerHTML = `<div class="wz"><div class="wz-card"><div class="wz-logo">${ic('box', '#16a34a')}<b>Green Warehouse Management</b></div>${head}<div class="wz-body">${body}</div>
+    <div class="wz-foot">${step > 1 ? '<button class="btn" id="wz-back">← Back</button>' : '<span></span>'}<button class="btn p" id="wz-next">${step === 4 || (step === 1 && st.demo) ? 'Finish ✔' : 'Next →'}</button></div></div></div>`;
+  const keep = () => {
+    if (step === 2) { st.company_name = $('#wz-cn').value.trim(); st.currency = $('#wz-cur').value.trim() || 'PKR'; st.phone = $('#wz-ph').value; st.address = $('#wz-ad').value; }
+    if (step === 3) $$('[data-m]').forEach(c => st.modules[c.dataset.m] = c.checked ? 1 : 0);
+    if (step === 4) st.warehouses = st.warehouses.map((w, i) => [$(`[data-wn="${i}"]`).value, $(`[data-wt="${i}"]`).value]);
+  };
+  $$('[name=wz]').forEach(r => r.onchange = () => { st.demo = r.value === 'demo'; renderSetup(1, st); });
+  if (step === 3) $$('[data-m]').forEach(c => c.onchange = e => modCascade(k => $(`[data-m=${k}]`), e.target.dataset.m, e.target.checked));
+  if (step === 4) { $('#wz-add').onclick = () => { keep(); st.warehouses.push(['', 'Finished Goods']); renderSetup(4, st); }; $$('[data-wd]').forEach(b => b.onclick = () => { keep(); st.warehouses.splice(+b.dataset.wd, 1); renderSetup(4, st); }); }
+  if ($('#wz-back')) $('#wz-back').onclick = () => { keep(); renderSetup(step - 1, st); };
+  $('#wz-next').onclick = async e => {
+    keep();
+    if (step === 1 && st.demo === null) return toast('Choose one option', 'err');
+    if (step === 2 && !st.company_name) return toast('Enter your company name', 'err');
+    if ((step === 1 && st.demo) || step === 4) {
+      e.target.disabled = true; e.target.textContent = st.demo ? 'Loading demo…' : 'Saving…';
+      try {
+        await api('POST', '/api/setup', st.demo ? { demo: 1 } : { company_name: st.company_name, currency: st.currency, phone: st.phone, address: st.address, modules: st.modules, warehouses: st.warehouses.filter(w => w[0].trim()).map(w => ({ name: w[0].trim(), type: w[1] })) });
+        location.hash = '#/'; ME = null; return boot();
+      } catch (x) { e.target.disabled = false; e.target.textContent = 'Finish ✔'; return err(x); }
+    }
+    renderSetup(step + 1, st);
+  };
+}
 async function boot() {
   if (!HIST.length) HIST.push(location.hash || '#/');
-  try { ME = await api('GET', '/api/me'); route(); } catch (e) { if (!ME) renderLogin(); }
+  try { ME = await api('GET', '/api/me'); if (ME.setup_needed) return renderSetup(); route(); } catch (e) { if (!ME) renderLogin(); }
 }
 window.addEventListener('hashchange', route);
 /* link dropdowns: open on every click / focus, close on outside click, Esc or page scroll (not when scrolling the list itself) */

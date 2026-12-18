@@ -13,10 +13,10 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&am
 const GREEN = 'FF1E7B4F';
 
 /* ---------- default template builder (modern, v2) ---------- */
-const TPL_VER = 'GW-TEMPLATE-V3';
+const TPL_VER = 'GW-TEMPLATE-V5';
 // prices are not printed by default on store documents (user can add them in Excel)
 const STORE_DOCS = ['Purchase Receipt', 'Delivery Order', 'Stock Transfer', 'Production Order', 'Stock Adjustment'];
-const PRICE_F = ['rate', 'amount', 'total', 'standard_rate', 'unit_cost', 'freight_charges'];
+const PRICE_F = ['rate', 'amount', 'total', 'standard_rate', 'unit_cost']; // fleet amounts (freight, trip charge, rent) always print
 const INK = 'FF111827', GRAY = 'FF6B7280', LINE = 'FFE5E7EB', SOFT = 'FFF9FAFB', HEAD = 'FFF3F4F6', ACC = 'FF16A34A';
 async function buildDefault(doctype) {
   const m = C.META[doctype];

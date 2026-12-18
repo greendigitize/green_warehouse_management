@@ -38,31 +38,46 @@ It installs with **one click on Windows**, keeps everything in one folder on dri
 
 ## Features
 
+**First-run setup (like ERPNext)**
+- On a fresh install the setup wizard asks: set up my company (single company, currency, modules, warehouses — nothing else is added) or explore with demo data
+- Re-installing or upgrading on existing data skips the wizard and simply continues with your data
+
+**Module levels**
+- Level 1 · Inventory alone: only inventory records
+- Level 2 · Receiving + Delivery + Fleet (they always work together)
+- Level 3 · Manufacturing: start to end, turns on everything
+- Prices & Stock Value is optional (store keeper mode). Fleet rent per round, salaries and expenses always stay
+- Modules that are off disappear everywhere; their data is kept
+
 **Inventory**
-- Items with a base unit plus unlimited packages: 1kg, 5kg, 10kg, 20kg, 25kg bags, Drum, Pallet, Carton…
-- Multi-warehouse: Warehouse1, Warehouse2, Production, Finished Warehouse1, Finished Warehouse2 (add more)
-- Optional package-level tracking (5kg bags, drums and pallets kept as separate stock)
-- Stock transfers, opening stock, stock count corrections, negative-stock protection
+- Items with a base unit (kg, Meter…) plus unlimited packages: Bag 50kg, Cone 2kg, Drum, Roll 50m, Roll 100m, Bale 500m, Pallet…
+- Multi-warehouse: raw stores, production, finished stores, Scrap / Recycle (any number)
+- Optional package-level tracking (rolls, bags and drums kept as separate stock)
+- Stock transfers (incl. Recycle back to Raw Store), opening stock, stock count corrections, negative-stock protection
 - Live "Available" stock shown on every row while entering
 
 **Receiving (Stock In)**
-- Goods Receipt (GRN): raw material from vendor straight into Warehouse1 / Warehouse2, with bill image
+- Goods Receipt: which material was placed in which warehouse, with bill image
+- Transport per round: Vendor Delivered, Own Fleet (vehicle, driver, odometer, trip charge) or Hired Vehicle (rent paid)
 
 **Manufacturing**
-- Recipes (BOM): RM1 + RM2 + RM3 → Finished product
-- Scrap as a fixed quantity or a percentage (for example 12%). Scrap goes to the Recycle warehouse and returns into the next BOM as recycled raw material. Scrap bought from outside is received into the same warehouse
+- Recipes (BOM): batch output in the finished unit (e.g. 1000 Meter) from raw materials in kg
+- Scrap as a % of raw input (e.g. 12% / 15%) or a fixed quantity. Expected finished output is reduced by the same share; scrap goes to the Scrap / Recycle warehouse
+- From Scrap / Recycle: reuse in the next BOM, sell with a Delivery Order, or transfer back to a raw store at its book value
 - Moving-average costing, so each finished batch carries its real cost after scrap
-- Production Orders consume raw material from several warehouses and put finished goods into the finished warehouses in any package mix
-- Input / output / yield report
+- Production report: raw input, scrap, expected vs finished, achieved %, cost per unit
 
 **Delivery**
-- Delivery Orders from Finished Warehouse1 / 2 to customers via Fleet1, Fleet2… with driver, route, odometer, freight income, delivery status and proof-of-delivery photo
+- Delivery Orders from any warehouse to customers with route, delivery status and proof-of-delivery photo
+- Transport per round: Own Fleet (freight / rent received), Hired Vehicle (rent paid) or Customer Pickup
 
 **Fleet**
-- Vehicles with registration and insurance expiry dates
+- Own vehicles with registration and insurance expiry dates
+- Hired (outside) vehicles master: every repeated hire of the same vehicle / transporter is tracked, rent goes to Hired Transport Rent
+- Drivers with monthly salary; Driver Salary voucher per month (basic, allowances, deductions, net paid), charged to the vehicle
 - Partnership: two or more shareholders per vehicle, each with an equity %
 - Partner capital and withdrawals, as a fixed amount or as a % of the partner's profit share for a period
-- Fleet expenses: fuel, engine oil, gear oil, grease, oil / air / fuel filters, tyres, meter, battery, workshop, toll and more, each with a bill number, a bill photo (camera on mobile) and an odometer reading
+- Fleet expenses: fuel, oils, grease, filters, tyres, meter, battery, workshop, toll and more, each with a bill number, a bill photo (camera on mobile) and an odometer reading
 - Approval workflow: driver enters → manager approves
 - Driver reimbursement: expenses paid by the driver become payable, and are settled with Driver Reimbursement
 - Service-due alerts by KM (oil change and filter intervals)
@@ -74,20 +89,19 @@ It installs with **one click on Windows**, keeps everything in one folder on dri
 - Warehouse Summary and Warehouse Transactions
 - Deliveries by Driver / Fleet / Customer / Item
 - Fleet Expenses by Fleet / Type / Driver / Month, with a chart
-- Fleet Profit & Loss with cost per KM
+- Fleet Profit & Loss (delivery freight, receiving trips, other income, running expenses, driver salaries, cost per KM)
+- Transport Trips: own fleet and hired vehicles, by vehicle / transporter / month
+- Driver Salary Register
 - Partner Equity & Withdrawals
 - Driver Reimbursement Statement
-
-**Modules On / Off**
-- A Prices & Stock Value switch: turn it off for a quantities-only store keeper mode (fleet amounts always stay)
-- The admin chooses what the company uses: Inventory only, Manufacturing + Inventory, Fleet only, or everything. Modules that are switched off disappear everywhere, and their data is kept
+- Reports live only under the Reports menu (no duplicates inside modules)
 
 **Security**
 - Users, Roles and per-document permissions: Read, Create, Edit, Submit/Approve, Cancel, Delete
 - "Only own records" option, for example for drivers
 - Restrict users to selected warehouses
 - Audit log of every create, update, approve, cancel and delete
-- Forgotten password: on the login page press Shift + Ctrl + Alt and type 8187, then enter the Recovery Key (saved on the server drive)
+- Forgotten password: on the login page press Shift + Ctrl + Alt and type 8187, then enter the Recovery Key. The key is in `data\recovery-key.txt` on the server drive and in Settings › Security & Recovery Key (only the admin sees it). Without the key the shortcut does nothing, so keep the key safe
 - On password change, choose to log out other devices, yourself, or all users
 - Reset Data (transactions only, or everything) with an automatic backup first
 
@@ -98,7 +112,8 @@ It installs with **one click on Windows**, keeps everything in one folder on dri
 - Print / Save as PDF from the browser
 
 **Demo Data**
-- One-click sample company (items, recipes with 12% scrap, fleets, partners, deliveries, expenses) for training. Remove it again from Settings, and the company is clean and new
+- "Green Digitize" fabric factory: Raw Store 1 / 2, Production 1, Finished Store 1 / 2 / 3, Scrap / Recycle; cotton and polyester yarn, indigo dye, denim and shirting in rolls; BOMs with 12% and 15% scrap; own and hired transport; driver salaries; partners
+- Demo is read-only (explore every screen and report). Remove it from Settings › Demo Data: the system is empty again and the setup wizard opens for your real company
 
 **Backup**
 - Automatic every N hours, keeping the last 3 copies in each place: Local folder, a second folder or USB, Google Drive and MEGA
