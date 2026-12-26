@@ -92,6 +92,7 @@ app.post('/api/setup', wrap(req => {
   const name = String(b.company_name || '').trim();
   if (!name) throw new C.UserError('Enter your company name');
   const co = C.getSingle('company');
+  if (b.email && !GMAIL_RE.test(String(b.email).trim())) throw new C.UserError('Company e-mail must be a Gmail address');
   C.setSingle('company', Object.assign({}, co, { company_name: name, currency: String(b.currency || co.currency || 'PKR').trim().toUpperCase(), address: b.address || '', phone: b.phone || '', email: b.email || '', tax_id: b.tax_id || '' }));
   const m = C.normModules(b.modules || {}); m.inventory = 1; C.setSingle('modules', C.normModules(m));
   const sys = { username: 'system', is_admin: 1, warehouses: [], drivers: [], perms: new Proxy({}, { get: () => ({ read: 1, create: 1, write: 1, submit: 1, cancel: 1, delete: 1 }) }) };
@@ -133,19 +134,25 @@ function recoveryKey() {
   return newRecoveryKey();
 }
 recoveryKey();
-// e-mail (SMTP) for the reset code
-const nodemailer = require('nodemailer');
-const smtpCfg = () => C.getSingle('smtp', {}) || {};
+// e-mail for the reset code: sent by the Green Digitize mail service (Google Apps Script relay), nothing to set up.
+// The relay address is in mail-relay.txt next to server.js (or GREEN_MAIL_RELAY). The company e-mail must be a Gmail address.
+const RELAY = (() => { try { return (process.env.GREEN_MAIL_RELAY || fs.readFileSync(path.join(__dirname, 'mail-relay.txt'), 'utf8')).trim().split(/\s+/)[0] || ''; } catch (e) { return ''; } })();
+const RELAY_SECRET = 'GW-MAIL-RELAY-2026';
+const GMAIL_RE = /^[a-z0-9._%+-]+@gmail\.com$/i;
 const coEmail = () => String((C.getSingle('company', {}) || {}).email || '').trim();
 const maskMail = e => e.replace(/^(.)(.*)(.@.*)$/, (m, a, b, c) => a + '*'.repeat(Math.min(6, b.length)) + c);
-async function sendMail(to, subject, text) {
-  const c = smtpCfg();
-  if (!c.host || !c.user || !c.pass) throw new C.UserError('E-mail is not set up (Settings › Security › E-mail for password reset)');
-  const t = nodemailer.createTransport({ host: c.host, port: +c.port || 465, secure: (+c.port || 465) === 465, auth: { user: c.user, pass: c.pass }, connectionTimeout: 15000 });
-  await t.sendMail({ from: `"Green Warehouse" <${c.from || c.user}>`, to, subject, text });
+async function sendMail(to, kind, code) {
+  if (!/^https:\/\/script\.google\.com\//.test(RELAY) && !(process.env.GREEN_MAIL_RELAY_DEV && /^http:\/\/127\.0\.0\.1:/.test(RELAY))) throw new C.UserError('The mail service is not available in this version. Please contact Green Digitize.');
+  if (!GMAIL_RE.test(to)) throw new C.UserError('The company e-mail must be a Gmail address (…@gmail.com): Settings › Company');
+  let r;
+  try {
+    r = await fetch(RELAY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: RELAY_SECRET, type: kind, to, code: code || '', company: (C.getSingle('company', {}) || {}).company_name || '' }), redirect: 'follow', signal: AbortSignal.timeout(25000) });
+  } catch (x) { throw new C.UserError('No internet on the server computer (the code is sent by e-mail)'); }
+  let d = {}; try { d = JSON.parse(await r.text()); } catch (x) {}
+  if (!d.ok) throw new C.UserError(d.error || 'The mail service did not answer. Try again in a minute.');
 }
 const ECODE = { hash: null, exp: 0, sent: [], tries: 0 };
-app.get('/api/recover/email', (req, res) => { const e = coEmail(), c = smtpCfg(); res.json({ ready: !!(e && c.host && c.user && c.pass), to: e ? maskMail(e) : '' }); });
+app.get('/api/recover/email', (req, res) => { const e = coEmail(); res.json({ ready: !!(RELAY && GMAIL_RE.test(e)), gmail: GMAIL_RE.test(e), service: !!RELAY, to: e ? maskMail(e) : '' }); });
 app.post('/api/recover/email', async (req, res) => {
   try {
     const e = coEmail(); if (!e) return res.status(400).json({ error: 'No company e-mail is saved. Contact Green Digitize.' });
@@ -153,11 +160,11 @@ app.post('/api/recover/email', async (req, res) => {
     if (ECODE.sent.length && now - ECODE.sent[ECODE.sent.length - 1] < 60e3) return res.status(429).json({ error: 'Wait one minute before sending again' });
     if (ECODE.sent.length >= 5) return res.status(429).json({ error: 'Too many codes this hour. Try again later.' });
     const code = String(crypto.randomInt(100000, 1000000));
-    await sendMail(e, 'Green Warehouse - password reset code', `Your password reset code is: ${code}\n\nIt works for 15 minutes, together with the Recovery Key of this PC.\nIf you did not ask for it, someone tried to reset a password; you can ignore this e-mail.\n\n${(C.getSingle('company', {}) || {}).company_name || ''}`);
+    await sendMail(e, 'reset', code);
     Object.assign(ECODE, { hash: crypto.createHash('sha256').update(code).digest('hex'), exp: now + 15 * 60e3, tries: 0 }); ECODE.sent.push(now);
     C.audit({ username: 'login-page' }, 'Password reset code e-mailed', 'User', '');
     res.json({ ok: 1, to: maskMail(e) });
-  } catch (x) { res.status(x.status || 400).json({ error: 'E-mail could not be sent: ' + x.message }); }
+  } catch (x) { res.status(x.status || 400).json({ error: x.message }); }
 });
 // Machine ID + Installation Key: the key is an Ed25519 signature of the machine id made with Green Digitize's
 // private key (kept only by Green Digitize, never in this source). Only the public key is here, so the source being open does not help anyone.
@@ -282,13 +289,8 @@ app.post('/api/recycle/:id/purge', wrap(req => {
   if (!installKeyOk((req.body || {}).key)) throw new C.UserError('Installation key is not valid for this machine (' + machineId() + ')', 403);
   return C.recyclePurge(req.user, +req.params.id);
 }));
-app.get('/api/settings/smtp', wrap(req => { adminOnly(req.user); const c = smtpCfg(); return { host: c.host || 'smtp.gmail.com', port: c.port || 465, user: c.user || '', from: c.from || '', pass_set: !!c.pass, company_email: coEmail() }; }));
-app.post('/api/settings/smtp', wrap(req => {
-  adminOnly(req.user); const b = req.body || {}, c = smtpCfg();
-  C.setSingle('smtp', { host: String(b.host || '').trim(), port: +b.port || 465, user: String(b.user || '').trim(), from: String(b.from || '').trim(), pass: b.pass ? String(b.pass).replace(/\s+/g, '') : c.pass || '' });
-  C.audit(req.user, 'E-mail settings saved', 'Settings', 'smtp'); return { ok: 1 };
-}));
-app.post('/api/settings/smtp/test', wrap(async req => { adminOnly(req.user); const e = coEmail(); if (!e) throw new C.UserError('Save the company e-mail first (Settings › Company)'); await sendMail(e, 'Green Warehouse - test e-mail', 'E-mail works. Password reset codes will come to this address.'); return { ok: 1, to: e }; }));
+app.get('/api/settings/mail', wrap(req => { adminOnly(req.user); const e = coEmail(); return { company_email: e, gmail: GMAIL_RE.test(e), service: !!RELAY }; }));
+app.post('/api/settings/mail/test', wrap(async req => { adminOnly(req.user); const e = coEmail(); if (!e) throw new C.UserError('Save the company Gmail first (Settings › Company)'); await sendMail(e, 'test'); C.audit(req.user, 'Test e-mail sent', 'Settings', e); return { ok: 1, to: e }; }));
 app.post('/api/settings/recovery/new', wrap(req => { adminOnly(req.user); const k = newRecoveryKey(); C.audit(req.user, 'New recovery key', 'Settings', 'recovery'); return { key: k, file: KEYFILE }; }));
 app.get('/api/settings/recovery/download', wrap((req, res) => { adminOnly(req.user); recoveryKey(); res.download(KEYFILE, 'GreenWarehouse-recovery-key.txt'); }));
 
@@ -528,7 +530,7 @@ app.post('/api/templates/:dt/reset', wrap(async req => { adminOnly(req.user); aw
 
 /* ---------- settings ---------- */
 app.get('/api/settings/company', wrap(() => C.getSingle('company')));
-app.put('/api/settings/company', wrap(req => { adminOnly(req.user); const v = Object.assign(C.getSingle('company'), req.body); C.setSingle('company', v); return v; }));
+app.put('/api/settings/company', wrap(req => { adminOnly(req.user); if ((req.body || {}).email && !GMAIL_RE.test(String(req.body.email).trim())) throw new C.UserError('Company e-mail must be a Gmail address (…@gmail.com); password reset codes are sent to it'); const v = Object.assign(C.getSingle('company'), req.body); C.setSingle('company', v); return v; }));
 app.get('/api/settings/backup', wrap(req => {
   adminOnly(req.user);
   const s = Backup.settings();

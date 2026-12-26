@@ -150,7 +150,7 @@ It installs with **one click on Windows, Linux or macOS**, keeps your data in on
 - "Only own records" option, for example for drivers
 - Restrict users to selected warehouses
 - Audit log of every create, update, approve, cancel and delete
-- Forgot password? on the login page: a 6-digit code is e-mailed to the company e-mail (SMTP, e.g. Gmail App Password, set in Settings › Security); the code and this PC's Recovery Key (`data\recovery-key.txt`, only the admin sees it in Settings) are both needed to set a new password. Last option: greendigitize@gmail.com
+- Forgot password? on the login page: a 6-digit code is sent by itself to the company Gmail (Green Digitize mail service, nothing to set up; the company e-mail must be a Gmail address). The code and this PC's Recovery Key (`data\recovery-key.txt`, only the admin sees it in Settings) are both needed to set a new password
 - On password change, choose to log out other devices, yourself, or all users
 - Reset Data (transactions only, or everything) with an automatic backup first
 

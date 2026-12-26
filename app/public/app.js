@@ -447,7 +447,7 @@ function openAppearance() {
   $('#ap-save').onclick = async () => { try { ME.ui = await api('PUT', '/api/ui', p); localStorage.setItem('gw-ui', JSON.stringify(ME.ui)); applyUI(ME.ui); toast('Appearance saved', 'ok'); close(); } catch (x) { err(x); } };
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, EMAIL_HINT = 'Password reset codes are sent to this e-mail. Enter a valid e-mail you can open.';
+const EMAIL_RE = /^[a-z0-9._%+-]+@gmail\.com$/i, EMAIL_HINT = 'Gmail only (…@gmail.com). Password reset codes are sent to this Gmail, so enter one you can open.';
 /* ---------------- support window (Installation Key) ---------------- */
 let RECBUF = '', RECBOUND = false, RECOPEN = '', RECFILE = '';
 function bindRecovery() {
@@ -484,7 +484,7 @@ function openForgot() {
   const close = () => { clearInterval(timer); m.remove(); };
   $$('.fgx', m).forEach(b => b.onclick = close); m.onclick = e => { if (e.target === m) close(); };
   api('GET', '/api/recover/email').then(r => {
-    $('#fgto').innerHTML = r.ready ? `A 6-digit code will be sent to the company e-mail <b>${esc(r.to)}</b>. Then enter the code and the Recovery Key.` : `E-mail is not set up${r.to ? ' (' + esc(r.to) + ')' : ''}. Ask your admin, or write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a>.`;
+    $('#fgto').innerHTML = r.ready ? `A 6-digit code will be sent to the company Gmail <b>${esc(r.to)}</b>. Then enter the code and the Recovery Key.` : !r.to ? `No company Gmail is saved. Write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a>.` : !r.gmail ? `The company e-mail (${esc(r.to)}) is not a Gmail address, so no code can be sent. Write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a>.` : `The mail service is not available. Write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a>.`;
     $('#fgsend').disabled = !r.ready;
   }).catch(() => {});
   const wait = s => { const b = $('#fgsend'); b.disabled = true; clearInterval(timer); timer = setInterval(() => { s--; b.textContent = s > 0 ? `↻ Resend code (${s}s)` : '↻ Resend code'; if (s <= 0) { clearInterval(timer); b.disabled = false; } }, 1000); };
@@ -1396,7 +1396,7 @@ async function renderSettings(sec) {
     if (sec === 'company') {
       const c = await api('GET', '/api/settings/company');
       const fs = [['company_name', 'Company Name'], ['address', 'Address'], ['phone', 'Phone'], ['email', 'Email'], ['tax_id', 'VAT / Tax No'], ['cr_no', 'CR No'], ['currency', 'Currency (e.g. SAR, PKR)'], ['vat_rate', 'VAT % (e.g. 15)']];
-      sp.innerHTML = `<div class="card"><div class="grid">${fs.map(([k, l]) => `<div class="fld"><label>${l}${k === 'email' ? ' *' : ''}</label><input class="inp" data-k="${k}" value="${esc(c[k])}"${k === 'email' ? ' type="email" placeholder="name@example.com"' : ''}>${k === 'email' ? `<small class="ehint">⚠ ${EMAIL_HINT}</small>` : ''}</div>`).join('')}
+      sp.innerHTML = `<div class="card"><div class="grid">${fs.map(([k, l]) => `<div class="fld"><label>${l}${k === 'email' ? ' *' : ''}</label><input class="inp" data-k="${k}" value="${esc(c[k])}"${k === 'email' ? ' type="email" placeholder="name@gmail.com"' : ''}>${k === 'email' ? `<small class="ehint">⚠ ${EMAIL_HINT}</small>` : ''}</div>`).join('')}
         <div class="fld"><label>VAT Registered (VAT on expense bills is recoverable)</label><select class="inp" data-k="vat_registered"><option value="0" ${+c.vat_registered ? '' : 'selected'}>No — VAT is part of the expense</option><option value="1" ${+c.vat_registered ? 'selected' : ''}>Yes — VAT goes to VAT Input</option></select></div>
         <div class="fld"><label>Logo (used in print templates as {{company.logo}})</label><div class="img">${c.logo ? `<img src="${esc(c.logo)}">` : ''}<label class="btn sm">Upload Logo<input type="file" accept="image/*" id="logo" hidden></label></div></div></div>
         <p><button class="btn p" id="sv">💾 Save</button></p></div>`;
@@ -1534,14 +1534,11 @@ async function renderSettings(sec) {
       };
     }
     if (sec === 'security') {
-      const k = await api('GET', '/api/settings/recovery'), sm = await api('GET', '/api/settings/smtp');
+      const k = await api('GET', '/api/settings/recovery'), sm = await api('GET', '/api/settings/mail');
       sp.innerHTML = `<div class="card" style="max-width:760px"><h2 class="sec" style="margin-top:0">Forgot password</h2>
-        <p>On the <b>login page</b> click <b>Forgot password?</b> A 6-digit code goes to the company e-mail <b>${esc(sm.company_email || '(not saved – Settings › Company)')}</b>. The code <b>and</b> the Recovery Key below are both needed to set a new password.</p>
-        <h2 class="sec">E-mail for password reset (SMTP)</h2>
-        <p style="color:var(--mu);font-size:13px">Gmail: server smtp.gmail.com, port 465, your Gmail address, and an <b>App Password</b> (Google Account › Security › 2-Step Verification › App passwords), not the normal password.</p>
-        <div class="grid"><div class="fld"><label>SMTP Server</label><input class="inp" id="smh" value="${esc(sm.host)}"></div><div class="fld"><label>Port</label><input class="inp" id="smp" value="${esc(sm.port)}"></div>
-        <div class="fld"><label>E-mail (login)</label><input class="inp" id="smu" type="email" value="${esc(sm.user)}" placeholder="name@gmail.com"></div><div class="fld"><label>App Password ${sm.pass_set ? '(saved – leave empty to keep)' : ''}</label><input class="inp" id="smw" type="password" autocomplete="new-password"></div></div>
-        <p><button class="btn p" id="sms">💾 Save e-mail settings</button> <button class="btn" id="smt">✉ Send test e-mail</button></p>
+        <p>On the <b>login page</b> click <b>Forgot password?</b> A 6-digit code is sent by itself (Green Digitize mail service, nothing to set up) to the company Gmail <b>${esc(sm.company_email || '(not saved – Settings › Company)')}</b>. The code <b>and</b> the Recovery Key below are both needed to set a new password.</p>
+        ${sm.company_email && !sm.gmail ? `<p class="ehint" style="font-size:13px">⚠ The company e-mail is not a Gmail address. Change it in Settings › Company, otherwise no code can be sent.</p>` : ''}
+        <p><button class="btn" id="smt">✉ Send test e-mail</button> <span style="color:var(--mu);font-size:12.5px">needs internet on the server computer</span></p>
         <h2 class="sec">Recovery Key</h2>
         <div class="wwurl" style="background:#f9fafb;border-color:var(--bd)"><small style="color:var(--mu)">Your recovery key</small><code id="rk" style="font-size:18px;letter-spacing:1px;background:none;border:0">•••••-•••••-•••••-•••••</code>
           <button class="btn sm" id="rks">Show</button><button class="btn sm" id="rkc">Copy</button><a class="btn sm" href="/api/settings/recovery/download">⬇ Save as .txt</a></div>
@@ -1550,9 +1547,7 @@ async function renderSettings(sec) {
         <div class="mid"><code>${esc(k.machine_id || '')}</code></div>
         <p><button class="btn d" id="rkn">Generate new key</button> <span style="color:var(--mu);font-size:12.5px">(old key stops working)</span></p></div>`;
       let key = k.key;
-      const smv = () => ({ host: $('#smh').value, port: $('#smp').value, user: $('#smu').value, pass: $('#smw').value });
-      $('#sms').onclick = async () => { try { await api('POST', '/api/settings/smtp', smv()); $('#smw').value = ''; toast('E-mail settings saved', 'ok'); } catch (e) { err(e); } };
-      $('#smt').onclick = async () => { try { await api('POST', '/api/settings/smtp', smv()); $('#smw').value = ''; const r = await api('POST', '/api/settings/smtp/test'); toast('Test e-mail sent to ' + r.to, 'ok'); } catch (e) { err(e); } };
+      $('#smt').onclick = async () => { const b = $('#smt'); b.disabled = true; b.textContent = 'Sending…'; try { const r = await api('POST', '/api/settings/mail/test'); toast('Test e-mail sent to ' + r.to, 'ok'); } catch (e) { err(e); } b.disabled = false; b.textContent = '✉ Send test e-mail'; };
       $('#rks').onclick = () => { const s = $('#rk').textContent.startsWith('•'); $('#rk').textContent = s ? key : '•••••-•••••-•••••-•••••'; $('#rks').textContent = s ? 'Hide' : 'Show'; };
       $('#rkc').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(key); toast('Recovery key copied', 'ok'); };
       $('#rkn').onclick = async () => { if (!await askBox('Generate a new recovery key? The old key will stop working.')) return; const r = await api('POST', '/api/settings/recovery/new'); key = r.key; $('#rk').textContent = key; $('#rks').textContent = 'Hide'; toast('New recovery key created – save it now', 'ok'); };
@@ -1605,7 +1600,7 @@ function renderSetup(step, st) {
     <div class="fld"><label>Company Name *</label><input class="inp" id="wz-cn" value="${esc(st.company_name)}" autofocus></div>
     <div class="fld"><label>Currency</label><input class="inp" id="wz-cur" value="${esc(st.currency)}" placeholder="PKR, SAR, USD"></div>
     <div class="fld"><label>Phone</label><input class="inp" id="wz-ph" value="${esc(st.phone)}"></div>
-    <div class="fld"><label>Company E-mail *</label><input class="inp" id="wz-em" type="email" value="${esc(st.email || '')}" placeholder="name@example.com"><small class="ehint">⚠ ${EMAIL_HINT}</small></div>
+    <div class="fld"><label>Company E-mail *</label><input class="inp" id="wz-em" type="email" value="${esc(st.email || '')}" placeholder="name@gmail.com"><small class="ehint">⚠ ${EMAIL_HINT}</small></div>
     <div class="fld"><label>Address</label><input class="inp" id="wz-ad" value="${esc(st.address)}"></div></div>`;
   if (step === 3) body = `<h2>What does this company do?</h2><p class="muted">You can change this any time in Settings › Modules.</p><div class="panel">${[['inventory', 'Inventory', 'Base: items, warehouses, stock'], ['purchase', 'Receiving', 'Goods receipts from vendors'], ['delivery', 'Delivery', 'Delivery orders to customers'], ['fleet', 'Fleet', 'Own & hired vehicles, drivers, salaries, expenses'], ['manufacturing', 'Manufacturing', 'BOM, scrap / recycle, production'], ['prices', 'Prices & Stock Value', 'Optional: values of goods']].map(([k, t, d]) =>
     `<label class="mrow"><span class="sct"><b>${t}</b><small>${d}</small></span><span class="sw"><input type="checkbox" data-m="${k}" ${+st.modules[k] ? 'checked' : ''} ${k === 'inventory' ? 'disabled' : ''}><i></i></span></label>`).join('')}</div>`;
@@ -1627,7 +1622,7 @@ function renderSetup(step, st) {
     keep();
     if (step === 1 && st.demo === null) return toast('Choose one option', 'err');
     if (step === 2 && !st.company_name) return toast('Enter your company name', 'err');
-    if (step === 2 && !EMAIL_RE.test(st.email || '')) return toast('Enter a valid company e-mail: ' + EMAIL_HINT, 'err');
+    if (step === 2 && !EMAIL_RE.test(st.email || '')) return toast('Enter the company Gmail: ' + EMAIL_HINT, 'err');
     if ((step === 1 && st.demo) || step === 4) {
       e.target.disabled = true; e.target.textContent = st.demo ? 'Loading demo…' : 'Saving…';
       try {
