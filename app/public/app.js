@@ -464,6 +464,45 @@ function bindRecovery() {
     try { const r = await api('POST', '/api/recover/open', { seq }); if (r.ok) { RECOPEN = r.open; RECFILE = r.key_file; openRecovery(); } } catch (x) {}
   });
 }
+// forgot password: code to the company e-mail + Recovery Key of this PC → new password
+function openForgot() {
+  if ($('#recm')) return;
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'recm';
+  m.innerHTML = `<form class="lcard" id="fgf" style="max-width:420px" autocomplete="off"><h1 style="font-size:19px;margin-top:0">🔑 Reset Password</h1>
+    <div id="fs1"><p id="fgto" style="color:var(--mu);font-size:13.5px">Checking the company e-mail…</p>
+    <p><button type="button" class="btn" id="fgsend" style="width:100%;justify-content:center">✉ Send code to e-mail</button></p>
+    <div class="fld"><label>Code from the e-mail (6 digits)</label><input class="inp" id="fgcode" inputmode="numeric" maxlength="6" style="letter-spacing:4px;font-family:monospace;font-size:17px"></div>
+    <div class="fld"><label>Recovery Key (from the file recovery-key.txt kept by the admin)</label><input class="inp" id="fgkey" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="font-family:monospace;letter-spacing:1px"></div>
+    <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Verify</button><button type="button" class="btn fgx">Cancel</button></div>
+    <p style="color:var(--mu);font-size:12px;margin:14px 0 0">No access to the e-mail or the key? As a last option write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a>.</p></div>
+    <div id="fs2" style="display:none"><div class="fld"><label>User</label><select class="inp" id="ruser"></select></div>
+    <div class="fld"><label>New Password</label><input class="inp" type="password" id="rnew" autocomplete="new-password"></div>
+    <div class="fld"><label>Confirm Password</label><input class="inp" type="password" id="rcon" autocomplete="new-password"></div>
+    <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Save New Password</button><button type="button" class="btn fgx">Cancel</button></div></div></form>`;
+  document.body.appendChild(m);
+  let tok = null, timer = 0;
+  const close = () => { clearInterval(timer); m.remove(); };
+  $$('.fgx', m).forEach(b => b.onclick = close); m.onclick = e => { if (e.target === m) close(); };
+  api('GET', '/api/recover/email').then(r => {
+    $('#fgto').innerHTML = r.ready ? `A 6-digit code will be sent to the company e-mail <b>${esc(r.to)}</b>. Then enter the code and the Recovery Key.` : `E-mail is not set up${r.to ? ' (' + esc(r.to) + ')' : ''}. Ask your admin, or write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a>.`;
+    $('#fgsend').disabled = !r.ready;
+  }).catch(() => {});
+  const wait = s => { const b = $('#fgsend'); b.disabled = true; clearInterval(timer); timer = setInterval(() => { s--; b.textContent = s > 0 ? `↻ Resend code (${s}s)` : '↻ Resend code'; if (s <= 0) { clearInterval(timer); b.disabled = false; } }, 1000); };
+  $('#fgsend').onclick = async () => { const b = $('#fgsend'); b.disabled = true; b.textContent = 'Sending…'; try { const r = await api('POST', '/api/recover/email'); toast(`Code sent to ${r.to}`, 'ok'); $('#fgcode').focus(); wait(60); } catch (x) { b.disabled = false; b.textContent = '✉ Send code to e-mail'; err(x); } };
+  $('#fgf').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      if (!tok) {
+        const r = await api('POST', '/api/recover/verify', { mode: 'email', code: $('#fgcode').value, key: $('#fgkey').value });
+        tok = r.token; $('#ruser').innerHTML = r.users.map(u => `<option value="${esc(u.name)}">${esc(u.name)} · ${esc(u.full_name || '')}${u.is_admin ? ' (admin)' : ''}</option>`).join('');
+        $('#fs1').style.display = 'none'; $('#fs2').style.display = ''; $('#rnew').focus();
+      } else {
+        await api('POST', '/api/recover/reset', { token: tok, username: $('#ruser').value, new_password: $('#rnew').value, confirm: $('#rcon').value });
+        toast('Password changed. Login with the new password.', 'ok'); close();
+      }
+    } catch (x) { err(x); }
+  };
+}
 function openRecovery() {
   if ($('#recm')) return;
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'recm';
