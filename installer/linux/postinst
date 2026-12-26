@@ -1,0 +1,28 @@
+#!/bin/sh
+# Green Warehouse Management - runs after install / upgrade (data in /var/lib/green-warehouse is never touched)
+set -e
+id greenwh >/dev/null 2>&1 || useradd --system --home-dir /var/lib/green-warehouse --shell /usr/sbin/nologin greenwh
+mkdir -p /var/lib/green-warehouse
+chown -R greenwh:greenwh /var/lib/green-warehouse
+chmod 755 /opt/green-warehouse/node/node /opt/green-warehouse/bin/cloudflared 2>/dev/null || true
+cp /opt/green-warehouse/green-warehouse.service /etc/systemd/system/green-warehouse.service
+PORT=8090
+if [ -f /var/lib/green-warehouse/config.json ]; then P=$(sed -n 's/.*"port"[^0-9]*\([0-9]*\).*/\1/p' /var/lib/green-warehouse/config.json); [ -n "$P" ] && PORT=$P; fi
+# open the port for other PCs / mobiles on the network
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then ufw allow "$PORT"/tcp >/dev/null || true; fi
+if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then firewall-cmd --permanent --add-port="$PORT"/tcp >/dev/null && firewall-cmd --reload >/dev/null || true; fi
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload
+  systemctl enable green-warehouse >/dev/null 2>&1 || true
+  systemctl restart green-warehouse || true
+else
+  echo "  (no systemd here) start it by hand:  sudo -u greenwh GREEN_DATA=/var/lib/green-warehouse /opt/green-warehouse/node/node /opt/green-warehouse/app/server.js"
+fi
+IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+echo ""
+echo "  Green Warehouse Management is running"
+echo "  Open:  http://localhost:$PORT   (network: http://$IP:$PORT)"
+echo "  First login: admin / admin  (change it in Settings)"
+echo "  Data:  /var/lib/green-warehouse   (kept on upgrade / reinstall)"
+echo ""
+exit 0

@@ -1,0 +1,7 @@
+#!/bin/sh
+# stop the service before files are replaced or removed (data stays in /var/lib/green-warehouse)
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl stop green-warehouse 2>/dev/null || true
+  if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then systemctl disable green-warehouse 2>/dev/null || true; rm -f /etc/systemd/system/green-warehouse.service; systemctl daemon-reload 2>/dev/null || true; fi
+fi
+exit 0

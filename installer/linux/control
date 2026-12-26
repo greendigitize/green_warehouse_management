@@ -1,0 +1,10 @@
+Package: green-warehouse
+Version: @VER@
+Section: misc
+Priority: optional
+Architecture: @ARCH@
+Maintainer: Green Digitize
+Homepage: https://github.com/greendigitize/green_warehouse_management
+Description: Green Warehouse Management - Inventory, Receiving, Delivery, Fleet, Manufacturing
+ Free web app by Green Digitize. Runs as a service on port 8090; open it in any
+ browser on this computer or the network. Data is kept in /var/lib/green-warehouse.

@@ -1,0 +1,239 @@
+# Builds Green Warehouse Management and publishes one GitHub Release.
+# Normal build (Windows only): push a tag   git tag v2.1.0  ->  git push origin v2.1.0
+# Final build (Windows + Linux + macOS): Actions > Build Setups > Run workflow > version + tick 'Also build Linux and macOS'
+#   Windows : GreenWarehouse-Setup-<ver>.exe
+#   Linux   : green-warehouse_<ver>_amd64.deb / _arm64.deb  and  GreenWarehouse-<ver>-linux-x64.tar.gz / -linux-arm64.tar.gz
+#   macOS   : GreenWarehouse-<ver>-macos-intel.pkg  and  GreenWarehouse-<ver>-macos-apple-silicon.pkg
+name: Build Setups
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (e.g. 2.1.0)'
+        required: true
+      all_platforms:
+        description: 'Also build Linux and macOS (tag pushes always build all three)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = "${{ github.event.inputs.version }}"
+          if (-not $v) { $v = "${{ github.ref_name }}".TrimStart('v') }
+          "VER=$v" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Prepare app files
+        shell: pwsh
+        run: |
+          $d = "installer/dist"
+          New-Item -ItemType Directory -Force "$d/app","$d/node","$d/bin" | Out-Null
+          Copy-Item app/* "$d/app" -Recurse -Force
+          Push-Location "$d/app"
+          npm pkg set version="${{ steps.ver.outputs.VER }}"
+          npm ci --omit=dev --no-audit --no-fund
+          Remove-Item package-lock.json -ErrorAction SilentlyContinue
+          Pop-Location
+          Copy-Item (Get-Command node).Source "$d/node/GreenWarehouse-Server.exe"
+          Copy-Item installer/dist_readme.txt "$d/README.txt"
+          & "$d/node/GreenWarehouse-Server.exe" -e "const {DatabaseSync}=require('node:sqlite');console.log('node', process.version, 'sqlite ok')"
+
+      - name: Download Cloudflare Tunnel (cloudflared)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile "installer/dist/bin/cloudflared.exe"
+          & "installer/dist/bin/cloudflared.exe" --version
+
+      - name: Build setup with NSIS
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          $mk = "C:\Program Files (x86)\NSIS\makensis.exe"
+          Push-Location installer
+          New-Item -ItemType Directory -Force out | Out-Null
+          & $mk /V2 "/DVER=${{ steps.ver.outputs.VER }}" launcher.nsi
+          & $mk /V2 "/DVER=${{ steps.ver.outputs.VER }}" setup.nsi
+          Pop-Location
+          Get-ChildItem installer/out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: installer/out/GreenWarehouse-Setup-${{ steps.ver.outputs.VER }}.exe
+
+  linux:
+    if: ${{ github.event_name == 'push' || inputs.all_platforms }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: amd64
+            tarch: x64
+          - runner: ubuntu-22.04-arm
+            arch: arm64
+            tarch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Version
+        id: ver
+        run: |
+          v="${{ github.event.inputs.version }}"; [ -z "$v" ] && v="${GITHUB_REF_NAME#v}"
+          echo "VER=$v" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Prepare files
+        run: |
+          R=pkg/opt/green-warehouse
+          mkdir -p $R/app $R/node $R/bin
+          cp -R app/. $R/app/
+          (cd $R/app && npm pkg set version="${{ steps.ver.outputs.VER }}" && npm ci --omit=dev --no-audit --no-fund && rm -f package-lock.json)
+          cp "$(command -v node)" $R/node/node
+          curl -fsSL -o $R/bin/cloudflared "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${{ matrix.arch }}"
+          chmod 755 $R/node/node $R/bin/cloudflared
+          $R/node/node -e "require('node:sqlite');console.log('node', process.version, 'sqlite ok')"
+          $R/bin/cloudflared --version
+          cp installer/linux/green-warehouse.service installer/linux/uninstall.sh $R/
+          cp installer/dist_readme.txt $R/README.txt
+          cat installer/linux/readme_linux.txt >> $R/README.txt
+
+      - name: Build .deb
+        run: |
+          V=${{ steps.ver.outputs.VER }}
+          mkdir -p pkg/DEBIAN out
+          cp installer/linux/postinst installer/linux/prerm pkg/DEBIAN/
+          chmod 755 pkg/DEBIAN/postinst pkg/DEBIAN/prerm
+          sed -e "s/@VER@/$V/" -e "s/@ARCH@/${{ matrix.arch }}/" installer/linux/control > pkg/DEBIAN/control
+          dpkg-deb --root-owner-group --build pkg "out/green-warehouse_${V}_${{ matrix.arch }}.deb"
+
+      - name: Build .tar.gz
+        run: |
+          V=${{ steps.ver.outputs.VER }}; N=GreenWarehouse-$V-linux-${{ matrix.tarch }}
+          mkdir -p t/$N
+          cp -R pkg/opt/green-warehouse/. t/$N/
+          cp installer/linux/install.sh installer/linux/postinst t/$N/
+          chmod 755 t/$N/install.sh t/$N/postinst t/$N/uninstall.sh
+          tar -C t -czf out/$N.tar.gz $N
+          ls -la out
+
+      - name: Test the .deb
+        run: |
+          sudo apt-get install -y ./out/green-warehouse_*_${{ matrix.arch }}.deb
+          sleep 5
+          curl -fsS http://localhost:8090/ | head -c 200; echo
+          systemctl is-active green-warehouse
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: out/*
+
+  macos:
+    if: ${{ github.event_name == 'push' || inputs.all_platforms }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: amd64
+            name: intel
+          - runner: macos-15
+            arch: arm64
+            name: apple-silicon
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Version
+        id: ver
+        run: |
+          v="${{ github.event.inputs.version }}"; [ -z "$v" ] && v="${GITHUB_REF_NAME#v}"
+          echo "VER=$v" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Prepare files
+        run: |
+          R="root/Applications/Green Warehouse"
+          mkdir -p "$R/app" "$R/node" "$R/bin"
+          cp -R app/. "$R/app/"
+          (cd "$R/app" && npm pkg set version="${{ steps.ver.outputs.VER }}" && npm ci --omit=dev --no-audit --no-fund && rm -f package-lock.json)
+          cp "$(command -v node)" "$R/node/node"
+          curl -fsSL -o cf.tgz "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-darwin-${{ matrix.arch }}.tgz"
+          tar -xzf cf.tgz -C "$R/bin" && chmod 755 "$R/bin/cloudflared" "$R/node/node"
+          "$R/node/node" -e "require('node:sqlite');console.log('node', process.version, process.arch, 'sqlite ok')"
+          "$R/bin/cloudflared" --version
+          cp installer/macos/com.greendigitize.warehouse.plist installer/macos/uninstall.command "$R/"
+          chmod 755 "$R/uninstall.command"
+          cp installer/dist_readme.txt "$R/README.txt"
+          cat installer/macos/readme_macos.txt >> "$R/README.txt"
+          mkdir -p scripts && cp installer/macos/preinstall installer/macos/postinstall scripts/ && chmod 755 scripts/*
+
+      - name: Build .pkg
+        run: |
+          V=${{ steps.ver.outputs.VER }}
+          mkdir -p out
+          pkgbuild --root root --identifier com.greendigitize.warehouse --version "$V" --scripts scripts --install-location / "out/GreenWarehouse-$V-macos-${{ matrix.name }}.pkg"
+          ls -la out
+
+      - name: Test the .pkg
+        run: |
+          sudo installer -pkg out/*.pkg -target /
+          sleep 6
+          curl -fsS http://localhost:8090/ | head -c 200; echo
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: out/*.pkg
+
+  release:
+    needs: [windows, linux, macos]
+    # Windows is required; a Linux / macOS build that fails does not stop the release (its files are simply missing)
+    if: ${{ always() && needs.windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Version
+        id: ver
+        run: |
+          v="${{ github.event.inputs.version }}"; [ -z "$v" ] && v="${GITHUB_REF_NAME#v}"
+          echo "VER=$v" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+
+      - run: ls -la files
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.VER }}
+          name: Green Warehouse Management ${{ steps.ver.outputs.VER }}
+          files: files/*
+          generate_release_notes: true

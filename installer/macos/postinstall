@@ -1,0 +1,18 @@
+#!/bin/sh
+D="/Library/Application Support/Green Warehouse"
+mkdir -p "$D"
+chmod 755 "/Applications/Green Warehouse/node/node" "/Applications/Green Warehouse/bin/cloudflared" 2>/dev/null
+xattr -dr com.apple.quarantine "/Applications/Green Warehouse" 2>/dev/null
+cp "/Applications/Green Warehouse/com.greendigitize.warehouse.plist" /Library/LaunchDaemons/
+chown root:wheel /Library/LaunchDaemons/com.greendigitize.warehouse.plist; chmod 644 /Library/LaunchDaemons/com.greendigitize.warehouse.plist
+launchctl bootstrap system /Library/LaunchDaemons/com.greendigitize.warehouse.plist 2>/dev/null || launchctl load -w /Library/LaunchDaemons/com.greendigitize.warehouse.plist
+sleep 3
+PORT=8090; [ -f "$D/config.json" ] && P=$(sed -n 's/.*"port"[^0-9]*\([0-9]*\).*/\1/p' "$D/config.json") && [ -n "$P" ] && PORT=$P
+# desktop shortcut for the logged-in user
+U=$(stat -f%Su /dev/console 2>/dev/null)
+if [ -n "$U" ] && [ "$U" != "root" ]; then
+  W="/Users/$U/Desktop/Green Warehouse.webloc"
+  printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>URL</key><string>http://localhost:%s/</string></dict></plist>\n' "$PORT" > "$W"; chown "$U" "$W" 2>/dev/null
+  sudo -u "$U" open "http://localhost:$PORT/" 2>/dev/null || true
+fi
+exit 0

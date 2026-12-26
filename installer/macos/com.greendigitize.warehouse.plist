@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.greendigitize.warehouse</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Applications/Green Warehouse/node/node</string>
+    <string>--no-warnings</string>
+    <string>/Applications/Green Warehouse/app/server.js</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict><key>GREEN_DATA</key><string>/Library/Application Support/Green Warehouse</string></dict>
+  <key>WorkingDirectory</key><string>/Applications/Green Warehouse/app</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/Library/Application Support/Green Warehouse/server.log</string>
+  <key>StandardErrorPath</key><string>/Library/Application Support/Green Warehouse/server.log</string>
+</dict>
+</plist>

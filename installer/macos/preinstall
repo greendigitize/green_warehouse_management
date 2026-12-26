@@ -1,0 +1,4 @@
+#!/bin/sh
+# stop the running copy before the upgrade (data in /Library/Application Support/Green Warehouse is kept)
+launchctl bootout system/com.greendigitize.warehouse 2>/dev/null || launchctl unload /Library/LaunchDaemons/com.greendigitize.warehouse.plist 2>/dev/null || true
+exit 0
