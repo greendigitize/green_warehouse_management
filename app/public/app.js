@@ -447,7 +447,7 @@ function openAppearance() {
   $('#ap-save').onclick = async () => { try { ME.ui = await api('PUT', '/api/ui', p); localStorage.setItem('gw-ui', JSON.stringify(ME.ui)); applyUI(ME.ui); toast('Appearance saved', 'ok'); close(); } catch (x) { err(x); } };
 }
 
-const EMAIL_RE = /^[a-z0-9._%+-]+@gmail\.com$/i, EMAIL_HINT = 'Gmail only (…@gmail.com). Password reset codes are sent to this Gmail, so enter one you can open.';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, EMAIL_HINT = 'Enter a valid e-mail (name@example.com).';
 /* ---------------- support window (Installation Key) ---------------- */
 let RECBUF = '', RECBOUND = false, RECOPEN = '', RECFILE = '';
 function bindRecovery() {
@@ -469,12 +469,11 @@ function openForgot() {
   if ($('#recm')) return;
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'recm';
   m.innerHTML = `<form class="lcard" id="fgf" style="max-width:420px" autocomplete="off"><h1 style="font-size:19px;margin-top:0">🔑 Reset Password</h1>
-    <div id="fs1"><p id="fgto" style="color:var(--mu);font-size:13.5px">Checking the company e-mail…</p>
-    <p><button type="button" class="btn" id="fgsend" style="width:100%;justify-content:center">✉ Send code to e-mail</button></p>
-    <div class="fld"><label>Code from the e-mail (6 digits)</label><input class="inp" id="fgcode" inputmode="numeric" maxlength="6" style="letter-spacing:4px;font-family:monospace;font-size:17px"></div>
-    <div class="fld"><label>Recovery Key (from the file recovery-key.txt kept by the admin)</label><input class="inp" id="fgkey" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="font-family:monospace;letter-spacing:1px"></div>
+    <div id="fs1"><p style="color:var(--mu);font-size:13.5px">Enter the <b>Recovery Key</b>. The admin keeps it (Settings › Security & Recovery Key); it is also saved on the server computer in:</p>
+    <div class="fld"><div class="mid"><code id="fgfile" style="font-size:12.5px;word-break:break-all">…</code></div></div>
+    <div class="fld"><label>Recovery Key</label><input class="inp" id="fgkey" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="font-family:monospace;letter-spacing:1px"></div>
     <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Verify</button><button type="button" class="btn fgx">Cancel</button></div>
-    <p style="color:var(--mu);font-size:12px;margin:14px 0 0">No access to the e-mail or the key? As a last option write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a>.</p></div>
+    <p style="color:var(--mu);font-size:12px;margin:14px 0 0">Key lost? As a last option write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a>.</p></div>
     <div id="fs2" style="display:none"><div class="fld"><label>User</label><select class="inp" id="ruser"></select></div>
     <div class="fld"><label>New Password</label><input class="inp" type="password" id="rnew" autocomplete="new-password"></div>
     <div class="fld"><label>Confirm Password</label><input class="inp" type="password" id="rcon" autocomplete="new-password"></div>
@@ -483,17 +482,13 @@ function openForgot() {
   let tok = null, timer = 0;
   const close = () => { clearInterval(timer); m.remove(); };
   $$('.fgx', m).forEach(b => b.onclick = close); m.onclick = e => { if (e.target === m) close(); };
-  api('GET', '/api/recover/email').then(r => {
-    $('#fgto').innerHTML = r.ready ? `A 6-digit code will be sent to the company Gmail <b>${esc(r.to)}</b>. Then enter the code and the Recovery Key.` : !r.to ? `No company Gmail is saved. Write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a>.` : !r.gmail ? `The company e-mail (${esc(r.to)}) is not a Gmail address, so no code can be sent. Write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a>.` : `The mail service is not available. Write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a>.`;
-    $('#fgsend').disabled = !r.ready;
-  }).catch(() => {});
-  const wait = s => { const b = $('#fgsend'); b.disabled = true; clearInterval(timer); timer = setInterval(() => { s--; b.textContent = s > 0 ? `↻ Resend code (${s}s)` : '↻ Resend code'; if (s <= 0) { clearInterval(timer); b.disabled = false; } }, 1000); };
-  $('#fgsend').onclick = async () => { const b = $('#fgsend'); b.disabled = true; b.textContent = 'Sending…'; try { const r = await api('POST', '/api/recover/email'); toast(`Code sent to ${r.to}`, 'ok'); $('#fgcode').focus(); wait(60); } catch (x) { b.disabled = false; b.textContent = '✉ Send code to e-mail'; err(x); } };
+  api('GET', '/api/recover/info').then(r => { $('#fgfile').textContent = r.key_file; }).catch(() => {});
+  setTimeout(() => $('#fgkey') && $('#fgkey').focus(), 50);
   $('#fgf').onsubmit = async e => {
     e.preventDefault();
     try {
       if (!tok) {
-        const r = await api('POST', '/api/recover/verify', { mode: 'email', code: $('#fgcode').value, key: $('#fgkey').value });
+        const r = await api('POST', '/api/recover/verify', { mode: 'forgot', key: $('#fgkey').value });
         tok = r.token; $('#ruser').innerHTML = r.users.map(u => `<option value="${esc(u.name)}">${esc(u.name)} · ${esc(u.full_name || '')}${u.is_admin ? ' (admin)' : ''}</option>`).join('');
         $('#fs1').style.display = 'none'; $('#fs2').style.display = ''; $('#rnew').focus();
       } else {
@@ -1396,7 +1391,7 @@ async function renderSettings(sec) {
     if (sec === 'company') {
       const c = await api('GET', '/api/settings/company');
       const fs = [['company_name', 'Company Name'], ['address', 'Address'], ['phone', 'Phone'], ['email', 'Email'], ['tax_id', 'VAT / Tax No'], ['cr_no', 'CR No'], ['currency', 'Currency (e.g. SAR, PKR)'], ['vat_rate', 'VAT % (e.g. 15)']];
-      sp.innerHTML = `<div class="card"><div class="grid">${fs.map(([k, l]) => `<div class="fld"><label>${l}${k === 'email' ? ' *' : ''}</label><input class="inp" data-k="${k}" value="${esc(c[k])}"${k === 'email' ? ' type="email" placeholder="name@gmail.com"' : ''}>${k === 'email' ? `<small class="ehint">⚠ ${EMAIL_HINT}</small>` : ''}</div>`).join('')}
+      sp.innerHTML = `<div class="card"><div class="grid">${fs.map(([k, l]) => `<div class="fld"><label>${l}</label><input class="inp" data-k="${k}" value="${esc(c[k])}"${k === 'email' ? ' type="email" placeholder="name@example.com"' : ''}></div>`).join('')}
         <div class="fld"><label>VAT Registered (VAT on expense bills is recoverable)</label><select class="inp" data-k="vat_registered"><option value="0" ${+c.vat_registered ? '' : 'selected'}>No — VAT is part of the expense</option><option value="1" ${+c.vat_registered ? 'selected' : ''}>Yes — VAT goes to VAT Input</option></select></div>
         <div class="fld"><label>Logo (used in print templates as {{company.logo}})</label><div class="img">${c.logo ? `<img src="${esc(c.logo)}">` : ''}<label class="btn sm">Upload Logo<input type="file" accept="image/*" id="logo" hidden></label></div></div></div>
         <p><button class="btn p" id="sv">💾 Save</button></p></div>`;
@@ -1534,20 +1529,17 @@ async function renderSettings(sec) {
       };
     }
     if (sec === 'security') {
-      const k = await api('GET', '/api/settings/recovery'), sm = await api('GET', '/api/settings/mail');
+      const k = await api('GET', '/api/settings/recovery');
       sp.innerHTML = `<div class="card" style="max-width:760px"><h2 class="sec" style="margin-top:0">Forgot password</h2>
-        <p>On the <b>login page</b> click <b>Forgot password?</b> A 6-digit code is sent by itself (Green Digitize mail service, nothing to set up) to the company Gmail <b>${esc(sm.company_email || '(not saved – Settings › Company)')}</b>. The code <b>and</b> the Recovery Key below are both needed to set a new password.</p>
-        ${sm.company_email && !sm.gmail ? `<p class="ehint" style="font-size:13px">⚠ The company e-mail is not a Gmail address. Change it in Settings › Company, otherwise no code can be sent.</p>` : ''}
-        <p><button class="btn" id="smt">✉ Send test e-mail</button> <span style="color:var(--mu);font-size:12.5px">needs internet on the server computer</span></p>
+        <p>On the <b>login page</b> click <b>Forgot password?</b> and enter the Recovery Key below; then choose the user and write the new password. Keep the key with the admin only.</p>
         <h2 class="sec">Recovery Key</h2>
         <div class="wwurl" style="background:#f9fafb;border-color:var(--bd)"><small style="color:var(--mu)">Your recovery key</small><code id="rk" style="font-size:18px;letter-spacing:1px;background:none;border:0">•••••-•••••-•••••-•••••</code>
           <button class="btn sm" id="rks">Show</button><button class="btn sm" id="rkc">Copy</button><a class="btn sm" href="/api/settings/recovery/download">⬇ Save as .txt</a></div>
         <p style="color:var(--mu);font-size:13px">Saved on the server drive: <code>${esc(k.file)}</code>. Write it on paper or keep the .txt on a USB. Anyone with this key can reset passwords.</p>
-        <h2 class="sec">Machine ID</h2><p>Last option, if the e-mail or the key is lost: write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a> with this Machine ID. The <b>Installation Key</b> made for this PC is also needed to remove records from the Recycle Bin for good.</p>
+        <h2 class="sec">Machine ID</h2><p>Last option, if the Recovery Key is lost: write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a> with this Machine ID. The <b>Installation Key</b> made for this PC is also needed to remove records from the Recycle Bin for good.</p>
         <div class="mid"><code>${esc(k.machine_id || '')}</code></div>
         <p><button class="btn d" id="rkn">Generate new key</button> <span style="color:var(--mu);font-size:12.5px">(old key stops working)</span></p></div>`;
       let key = k.key;
-      $('#smt').onclick = async () => { const b = $('#smt'); b.disabled = true; b.textContent = 'Sending…'; try { const r = await api('POST', '/api/settings/mail/test'); toast('Test e-mail sent to ' + r.to, 'ok'); } catch (e) { err(e); } b.disabled = false; b.textContent = '✉ Send test e-mail'; };
       $('#rks').onclick = () => { const s = $('#rk').textContent.startsWith('•'); $('#rk').textContent = s ? key : '•••••-•••••-•••••-•••••'; $('#rks').textContent = s ? 'Hide' : 'Show'; };
       $('#rkc').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(key); toast('Recovery key copied', 'ok'); };
       $('#rkn').onclick = async () => { if (!await askBox('Generate a new recovery key? The old key will stop working.')) return; const r = await api('POST', '/api/settings/recovery/new'); key = r.key; $('#rk').textContent = key; $('#rks').textContent = 'Hide'; toast('New recovery key created – save it now', 'ok'); };
@@ -1600,7 +1592,7 @@ function renderSetup(step, st) {
     <div class="fld"><label>Company Name *</label><input class="inp" id="wz-cn" value="${esc(st.company_name)}" autofocus></div>
     <div class="fld"><label>Currency</label><input class="inp" id="wz-cur" value="${esc(st.currency)}" placeholder="PKR, SAR, USD"></div>
     <div class="fld"><label>Phone</label><input class="inp" id="wz-ph" value="${esc(st.phone)}"></div>
-    <div class="fld"><label>Company E-mail *</label><input class="inp" id="wz-em" type="email" value="${esc(st.email || '')}" placeholder="name@gmail.com"><small class="ehint">⚠ ${EMAIL_HINT}</small></div>
+    <div class="fld"><label>Company E-mail</label><input class="inp" id="wz-em" type="email" value="${esc(st.email || '')}" placeholder="name@example.com"></div>
     <div class="fld"><label>Address</label><input class="inp" id="wz-ad" value="${esc(st.address)}"></div></div>`;
   if (step === 3) body = `<h2>What does this company do?</h2><p class="muted">You can change this any time in Settings › Modules.</p><div class="panel">${[['inventory', 'Inventory', 'Base: items, warehouses, stock'], ['purchase', 'Receiving', 'Goods receipts from vendors'], ['delivery', 'Delivery', 'Delivery orders to customers'], ['fleet', 'Fleet', 'Own & hired vehicles, drivers, salaries, expenses'], ['manufacturing', 'Manufacturing', 'BOM, scrap / recycle, production'], ['prices', 'Prices & Stock Value', 'Optional: values of goods']].map(([k, t, d]) =>
     `<label class="mrow"><span class="sct"><b>${t}</b><small>${d}</small></span><span class="sw"><input type="checkbox" data-m="${k}" ${+st.modules[k] ? 'checked' : ''} ${k === 'inventory' ? 'disabled' : ''}><i></i></span></label>`).join('')}</div>`;
@@ -1622,7 +1614,7 @@ function renderSetup(step, st) {
     keep();
     if (step === 1 && st.demo === null) return toast('Choose one option', 'err');
     if (step === 2 && !st.company_name) return toast('Enter your company name', 'err');
-    if (step === 2 && !EMAIL_RE.test(st.email || '')) return toast('Enter the company Gmail: ' + EMAIL_HINT, 'err');
+    if (step === 2 && st.email && !EMAIL_RE.test(st.email)) return toast(EMAIL_HINT, 'err');
     if ((step === 1 && st.demo) || step === 4) {
       e.target.disabled = true; e.target.textContent = st.demo ? 'Loading demo…' : 'Saving…';
       try {

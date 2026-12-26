@@ -92,7 +92,6 @@ app.post('/api/setup', wrap(req => {
   const name = String(b.company_name || '').trim();
   if (!name) throw new C.UserError('Enter your company name');
   const co = C.getSingle('company');
-  if (b.email && !GMAIL_RE.test(String(b.email).trim())) throw new C.UserError('Company e-mail must be a Gmail address');
   C.setSingle('company', Object.assign({}, co, { company_name: name, currency: String(b.currency || co.currency || 'PKR').trim().toUpperCase(), address: b.address || '', phone: b.phone || '', email: b.email || '', tax_id: b.tax_id || '' }));
   const m = C.normModules(b.modules || {}); m.inventory = 1; C.setSingle('modules', C.normModules(m));
   const sys = { username: 'system', is_admin: 1, warehouses: [], drivers: [], perms: new Proxy({}, { get: () => ({ read: 1, create: 1, write: 1, submit: 1, cancel: 1, delete: 1 }) }) };
@@ -122,7 +121,7 @@ app.post('/api/change-password', wrap(req => {
    normal: login page › "Forgot password?" › code sent to the company email + this PC's Recovery Key
    Green Digitize support: hidden window with the Installation Key (made from the Machine ID) ---------- */
 const KEYFILE = path.join(C.DATA, 'recovery-key.txt');
-const keyText = k => `GREEN WAREHOUSE MANAGEMENT - RECOVERY KEY\r\n\r\n${k}\r\n\r\nKeep this key safe. If a password is forgotten: on the login page click "Forgot password?",\r\nsend the code to the company email, then enter that code and this key.\r\n`;
+const keyText = k => `GREEN WAREHOUSE MANAGEMENT - RECOVERY KEY\r\n\r\n${k}\r\n\r\nKeep this key safe. If a password is forgotten: on the login page click "Forgot password?"\r\nand enter this key, then choose the user and write the new password.\r\n`;
 function newRecoveryKey() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.randomBytes(20);
   const k = Array.from(b, x => A[x % A.length]).join('').match(/.{5}/g).join('-');
@@ -130,42 +129,12 @@ function newRecoveryKey() {
   return k;
 }
 function recoveryKey() {
-  try { const t = fs.readFileSync(KEYFILE, 'utf8'), m = t.match(/[A-Z0-9]{5}(-[A-Z0-9]{5}){3}/); if (m) { if (/Shift\+Ctrl/.test(t)) fs.writeFileSync(KEYFILE, keyText(m[0])); return m[0]; } } catch (e) {}
+  try { const t = fs.readFileSync(KEYFILE, 'utf8'), m = t.match(/[A-Z0-9]{5}(-[A-Z0-9]{5}){3}/); if (m) { if (/Shift\+Ctrl|send the code/.test(t)) fs.writeFileSync(KEYFILE, keyText(m[0])); return m[0]; } } catch (e) {}
   return newRecoveryKey();
 }
 recoveryKey();
-// e-mail for the reset code: sent by the Green Digitize mail service (Google Apps Script relay), nothing to set up.
-// The relay address is in mail-relay.txt next to server.js (or GREEN_MAIL_RELAY). The company e-mail must be a Gmail address.
-const RELAY = (() => { try { return (process.env.GREEN_MAIL_RELAY || fs.readFileSync(path.join(__dirname, 'mail-relay.txt'), 'utf8')).trim().split(/\s+/)[0] || ''; } catch (e) { return ''; } })();
-const RELAY_SECRET = 'GW-MAIL-RELAY-2026';
-const GMAIL_RE = /^[a-z0-9._%+-]+@gmail\.com$/i;
-const coEmail = () => String((C.getSingle('company', {}) || {}).email || '').trim();
-const maskMail = e => e.replace(/^(.)(.*)(.@.*)$/, (m, a, b, c) => a + '*'.repeat(Math.min(6, b.length)) + c);
-async function sendMail(to, kind, code) {
-  if (!/^https:\/\/script\.google\.com\//.test(RELAY) && !(process.env.GREEN_MAIL_RELAY_DEV && /^http:\/\/127\.0\.0\.1:/.test(RELAY))) throw new C.UserError('The mail service is not available in this version. Please contact Green Digitize.');
-  if (!GMAIL_RE.test(to)) throw new C.UserError('The company e-mail must be a Gmail address (…@gmail.com): Settings › Company');
-  let r;
-  try {
-    r = await fetch(RELAY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: RELAY_SECRET, type: kind, to, code: code || '', company: (C.getSingle('company', {}) || {}).company_name || '' }), redirect: 'follow', signal: AbortSignal.timeout(25000) });
-  } catch (x) { throw new C.UserError('No internet on the server computer (the code is sent by e-mail)'); }
-  let d = {}; try { d = JSON.parse(await r.text()); } catch (x) {}
-  if (!d.ok) throw new C.UserError(d.error || 'The mail service did not answer. Try again in a minute.');
-}
-const ECODE = { hash: null, exp: 0, sent: [], tries: 0 };
-app.get('/api/recover/email', (req, res) => { const e = coEmail(); res.json({ ready: !!(RELAY && GMAIL_RE.test(e)), gmail: GMAIL_RE.test(e), service: !!RELAY, to: e ? maskMail(e) : '' }); });
-app.post('/api/recover/email', async (req, res) => {
-  try {
-    const e = coEmail(); if (!e) return res.status(400).json({ error: 'No company e-mail is saved. Contact Green Digitize.' });
-    const now = Date.now(); ECODE.sent = ECODE.sent.filter(t => now - t < 3600e3);
-    if (ECODE.sent.length && now - ECODE.sent[ECODE.sent.length - 1] < 60e3) return res.status(429).json({ error: 'Wait one minute before sending again' });
-    if (ECODE.sent.length >= 5) return res.status(429).json({ error: 'Too many codes this hour. Try again later.' });
-    const code = String(crypto.randomInt(100000, 1000000));
-    await sendMail(e, 'reset', code);
-    Object.assign(ECODE, { hash: crypto.createHash('sha256').update(code).digest('hex'), exp: now + 15 * 60e3, tries: 0 }); ECODE.sent.push(now);
-    C.audit({ username: 'login-page' }, 'Password reset code e-mailed', 'User', '');
-    res.json({ ok: 1, to: maskMail(e) });
-  } catch (x) { res.status(x.status || 400).json({ error: x.message }); }
-});
+// forgot password (login page): the Recovery Key of this PC is enough; the admin keeps it (Settings › Security)
+app.get('/api/recover/info', (req, res) => res.json({ key_file: KEYFILE }));
 // Machine ID + Installation Key: the key is an Ed25519 signature of the machine id made with Green Digitize's
 // private key (kept only by Green Digitize, never in this source). Only the public key is here, so the source being open does not help anyone.
 const GW_PUB = crypto.createPublicKey('-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA+nBaCWmusKO+0huVXYdukxPm0HOhe3MDt9QNgVI8wGA=\n-----END PUBLIC KEY-----\n');
@@ -203,14 +172,9 @@ app.post('/api/recover/verify', (req, res) => {
   const real = recoveryKey().replace(/-/g, '');
   const keyOk = given.length === real.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(real));
   let ok;
-  if ((req.body || {}).mode === 'email') {
-    // forgot password: the e-mailed code AND the recovery key are both needed
-    const code = String((req.body || {}).code || '').replace(/\D/g, '');
-    const codeOk = ECODE.hash && Date.now() < ECODE.exp && ECODE.tries < 5 && crypto.createHash('sha256').update(code).digest('hex') === ECODE.hash;
-    if (!codeOk) ECODE.tries++;
-    ok = codeOk && keyOk;
-    if (ok) ECODE.hash = null;
-    if (!ok) { RTRY[ip] = { n: t.n + 1, t: Date.now() }; return res.status(401).json({ error: `${!codeOk ? 'Wrong or expired e-mail code' : 'Wrong recovery key'} (${Math.max(0, 4 - t.n)} tries left)` }); }
+  if ((req.body || {}).mode === 'forgot') {
+    ok = keyOk;
+    if (!ok) { RTRY[ip] = { n: t.n + 1, t: Date.now() }; return res.status(401).json({ error: `Wrong recovery key (${Math.max(0, 4 - t.n)} tries left)` }); }
   } else {
     const ot = String((req.body || {}).open || '');
     if (!OTOK[ot] || OTOK[ot] < Date.now()) return res.status(401).json({ error: 'Window expired. Open it again.' });
@@ -289,8 +253,6 @@ app.post('/api/recycle/:id/purge', wrap(req => {
   if (!installKeyOk((req.body || {}).key)) throw new C.UserError('Installation key is not valid for this machine (' + machineId() + ')', 403);
   return C.recyclePurge(req.user, +req.params.id);
 }));
-app.get('/api/settings/mail', wrap(req => { adminOnly(req.user); const e = coEmail(); return { company_email: e, gmail: GMAIL_RE.test(e), service: !!RELAY }; }));
-app.post('/api/settings/mail/test', wrap(async req => { adminOnly(req.user); const e = coEmail(); if (!e) throw new C.UserError('Save the company Gmail first (Settings › Company)'); await sendMail(e, 'test'); C.audit(req.user, 'Test e-mail sent', 'Settings', e); return { ok: 1, to: e }; }));
 app.post('/api/settings/recovery/new', wrap(req => { adminOnly(req.user); const k = newRecoveryKey(); C.audit(req.user, 'New recovery key', 'Settings', 'recovery'); return { key: k, file: KEYFILE }; }));
 app.get('/api/settings/recovery/download', wrap((req, res) => { adminOnly(req.user); recoveryKey(); res.download(KEYFILE, 'GreenWarehouse-recovery-key.txt'); }));
 
@@ -530,7 +492,7 @@ app.post('/api/templates/:dt/reset', wrap(async req => { adminOnly(req.user); aw
 
 /* ---------- settings ---------- */
 app.get('/api/settings/company', wrap(() => C.getSingle('company')));
-app.put('/api/settings/company', wrap(req => { adminOnly(req.user); if ((req.body || {}).email && !GMAIL_RE.test(String(req.body.email).trim())) throw new C.UserError('Company e-mail must be a Gmail address (…@gmail.com); password reset codes are sent to it'); const v = Object.assign(C.getSingle('company'), req.body); C.setSingle('company', v); return v; }));
+app.put('/api/settings/company', wrap(req => { adminOnly(req.user); const v = Object.assign(C.getSingle('company'), req.body); C.setSingle('company', v); return v; }));
 app.get('/api/settings/backup', wrap(req => {
   adminOnly(req.user);
   const s = Backup.settings();

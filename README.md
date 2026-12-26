@@ -65,7 +65,7 @@ It installs with **one click on Windows, Linux or macOS**, keeps your data in on
 - Modules that are off disappear everywhere; their data is kept
 
 **Inventory**
-- Unit Profiles: define the units once (Weight: kg, 5Kg = 5, Ton = 1000, Pallet 1.5T = 1500; Fabric: Meter, Roll 50m, Roll 100m, Bale 500m) and give the profile to many items. The base unit comes from the profile and is locked
+- Unit Profiles ready on install: Weight (base kg: 2Kg to 20Kg, 25Kg, 50Kg, Ton = 1000, Pallet 1.375T = 1375, Pallet 1.5T = 1500), Volume (base Liter: Gallon = 3.785, 5Gallon, 10Gallon, 15Gallon, 20Gallon, Can 5L, Can 20L, Drum 200L), Length (base Meter: Roll 50m, Roll 100m, Bale 500m) and Count (Nos, Dozen, Carton 24). Give a profile to many items; the base unit comes from it and is locked
 - On receipts, transfers and deliveries only the units of that item are offered, searchable by name or size
 - Item code filled in automatically from the type (RM-0001 Raw Material, FG-0001 Finished Good, PM-0001 Packing, RC-0001 Recycle, SC-0001 Scrap); type your own pattern once (e.g. YRN-0005) and the next code follows it (YRN-0006)
 - Scrap entry: move finished or damaged goods to the Scrap warehouse, or write them off as a loss
@@ -150,7 +150,7 @@ It installs with **one click on Windows, Linux or macOS**, keeps your data in on
 - "Only own records" option, for example for drivers
 - Restrict users to selected warehouses
 - Audit log of every create, update, approve, cancel and delete
-- Forgot password? on the login page: a 6-digit code is sent by itself to the company Gmail (Green Digitize mail service, nothing to set up; the company e-mail must be a Gmail address). The code and this PC's Recovery Key (`data\recovery-key.txt`, only the admin sees it in Settings) are both needed to set a new password
+- Forgot password? on the login page: enter this PC's Recovery Key (`data\recovery-key.txt`, only the admin sees it in Settings › Security), choose the user and set a new password. Last option: Green Digitize support
 - On password change, choose to log out other devices, yourself, or all users
 - Reset Data (transactions only, or everything) with an automatic backup first
 
