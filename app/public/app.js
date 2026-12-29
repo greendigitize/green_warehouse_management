@@ -24,21 +24,21 @@ const appIc = k => `<svg class="appi" viewBox="0 0 48 48">${APPI[k] || APPI.Apps
 
 const P = {
   box: '<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',
-  cart: '<circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/><path d="M2 3h3l2.6 12.2a2 2 0 002 1.6h8.2a2 2 0 002-1.5L21.5 8H6"/>',
+  cart: '<circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/><path d="M2 3h3"/><path d="M6 8h15.5l-1.7 7.3a2 2 0 01-2 1.5H9.6a2 2 0 01-2-1.6z"/>',
   factory: '<path d="M2 21V10l6 4V10l6 4V6l3-3h3v18z"/><path d="M6 17h2M11 17h2M16 17h2"/>',
   deliver: '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   truck: '<path d="M1 5h13v11H1z"/><path d="M14 8h5l4 4v4h-9"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/>',
-  chart: '<path d="M3 3v18h18"/><path d="M7 15v3M11 10v8M15 12v6M19 6v12"/>',
+  chart: '<path d="M3 3v18h18"/><rect x="6" y="13" width="3.2" height="5" rx=".9"/><rect x="11" y="8.5" width="3.2" height="9.5" rx=".9"/><rect x="16" y="5" width="3.2" height="13" rx=".9"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
   oil: '<path d="M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z"/>',
-  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6z"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M17 14.5c3 0 5 1.6 5 4.5"/>',
   money: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 10v4M18 10v4"/>',
-  swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
-  list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
-  tag: '<path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
-  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
-  wh: '<path d="M2 21V8l10-5 10 5v13"/><path d="M6 21v-8h12v8M6 17h12"/>',
+  swap: '<rect x="2.5" y="2.5" width="19" height="19" rx="5"/><path d="M7 9.5h10l-3-3M17 14.5H7l3 3"/>',
+  list: '<rect x="3" y="3.5" width="18" height="17" rx="3"/><path d="M8 9h9M8 13h9M8 17h5"/>',
+  tag: '<path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5" fill="#fff"/>',
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10z"/>',
+  wh: '<path d="M2 21V8l10-5 10 5v13z"/><path d="M6 21v-8h12v8M6 17h12"/>',
   recipe: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
   shield: '<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/>',
   cloud: '<path d="M7 18a5 5 0 01-.6-10A6 6 0 0118 9a4.5 4.5 0 01-.5 9z"/><path d="M12 11v6M9.5 13.5L12 11l2.5 2.5"/>',
@@ -47,12 +47,62 @@ const P = {
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
   doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
-  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13z"/><path d="M10 11v6M14 11v6"/>',
   sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   filter: '<path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/>',
   gearsm: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
 };
-const ic = (n, c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c || '#fff'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[n] || P.doc}</svg>`;
+// Duotone icons: the closed parts of each icon get a soft fill of the same colour, the lines stay strong.
+// Colours are made vibrant (full saturation, mid lightness) so icons never look dull.
+function vib(h) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return h;
+  const n = parseInt(m[1], 16); let r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let hh = 0, s = 0, l = (mx + mn) / 2;
+  if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh /= 6; }
+  if (s < .25) return h; // greys stay grey
+  const yg = hh > .13 && hh < .5; // yellow / green / cyan look too light at the same lightness, keep them a bit deeper
+  s = Math.max(s, .9); l = Math.min(yg ? .43 : .54, Math.max(yg ? .38 : .47, l));
+  const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return '#' + [f(hh + 1 / 3), f(hh), f(hh - 1 / 3)].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+}
+// Fluent duotone icons (chosen style A): [soft back layer, solid front layer], 24×24, filled shapes only
+const FP = {
+  box: ['<path d="M3 7.2L12 3l9 4.2v9.6L12 21l-9-4.2z"/>', '<path d="M3 7.2L12 3l9 4.2-9 4.3z"/><path d="M11.2 12.6h1.6V21h-1.6z"/>'],
+  cart: ['<path d="M5.5 6h16l-2 8.2a2 2 0 01-2 1.5H9.3a2 2 0 01-2-1.6z"/>', '<rect x="1.5" y="3" width="5.2" height="2.3" rx="1.15"/><circle cx="9.6" cy="19.4" r="2.1"/><circle cx="17.4" cy="19.4" r="2.1"/>'],
+  factory: ['<path d="M2 21V10.5l6 3.6v-3.6l6 3.6V6l2.6-3h3.4L22 6v15z"/>', '<rect x="5" y="16.4" width="3" height="2.6" rx=".7"/><rect x="10.5" y="16.4" width="3" height="2.6" rx=".7"/><rect x="16" y="16.4" width="3" height="2.6" rx=".7"/><rect x="16.6" y="3" width="3.4" height="4.6" rx=".8"/>'],
+  deliver: ['<path d="M2 6.5A1.5 1.5 0 013.5 5H14v11.5H2z"/>', '<path d="M14 9h4.2L22 12.8v3.7h-8z"/><circle cx="7" cy="18.3" r="2.3"/><circle cx="17.5" cy="18.3" r="2.3"/>'],
+  truck: ['<path d="M1 6A1.5 1.5 0 012.5 4.5H14v11.6H1z"/>', '<path d="M14 8h5l4 4.2v3.9h-9z"/><circle cx="5.5" cy="18.2" r="2.3"/><circle cx="18.5" cy="18.2" r="2.3"/>'],
+  chart: ['<rect x="3" y="12" width="4.6" height="9" rx="1.2"/><rect x="16.4" y="3" width="4.6" height="18" rx="1.2"/>', '<rect x="9.7" y="7.5" width="4.6" height="13.5" rx="1.2"/>'],
+  gear: ['<path d="M10.3 2h3.4l.6 2.7 2 .9 2.4-1.5 2.4 2.4-1.5 2.4.9 2 2.7.6v3.4l-2.7.6-.9 2 1.5 2.4-2.4 2.4-2.4-1.5-2 .9-.6 2.7h-3.4l-.6-2.7-2-.9-2.4 1.5-2.4-2.4 1.5-2.4-.9-2L2 13.7v-3.4l2.7-.6.9-2-1.5-2.4 2.4-2.4 2.4 1.5 2-.9z"/>', '<circle cx="12" cy="12" r="3.6"/>'],
+  oil: ['<path d="M12 2.5s7 7.6 7 12.3a7 7 0 01-14 0C5 10.1 12 2.5 12 2.5z"/>', '<path d="M12 10.5s3.3 3.6 3.3 5.6a3.3 3.3 0 01-6.6 0c0-2 3.3-5.6 3.3-5.6z"/>'],
+  user: ['<path d="M3.5 21c0-4.6 3.8-7.3 8.5-7.3s8.5 2.7 8.5 7.3z"/>', '<circle cx="12" cy="7.6" r="4.2"/>'],
+  users: ['<path d="M14.6 20.8c0-3 1.6-5.3 4.2-5.9 2.4.4 3.7 2.5 3.7 5.9z"/><circle cx="17.2" cy="8.6" r="3"/>', '<path d="M1.5 21c0-4.2 3.3-6.8 7.5-6.8s7.5 2.6 7.5 6.8z"/><circle cx="9" cy="7.8" r="3.8"/>'],
+  money: ['<rect x="2" y="5.5" width="20" height="13" rx="2.6"/>', '<circle cx="12" cy="12" r="3.3"/><circle cx="5.6" cy="12" r="1.1"/><circle cx="18.4" cy="12" r="1.1"/>'],
+  swap: ['<path d="M21 17.5H9v3l-6-4.8L9 11v3h12z"/>', '<path d="M3 6.5h12v-3l6 4.8-6 4.7v-3H3z"/>'],
+  list: ['<rect x="3" y="3" width="18" height="18" rx="3.5"/>', '<rect x="7" y="7.2" width="10" height="2.1" rx="1.05"/><rect x="7" y="11" width="10" height="2.1" rx="1.05"/><rect x="7" y="14.8" width="6.2" height="2.1" rx="1.05"/>'],
+  tag: ['<path d="M3 4.6A1.6 1.6 0 014.6 3H11l9.6 9.6a1.6 1.6 0 010 2.2l-5.8 5.8a1.6 1.6 0 01-2.2 0L3 11z"/>', '<circle cx="8" cy="8" r="2.1"/>'],
+  home: ['<path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1z"/>', '<rect x="9.5" y="13.5" width="5" height="7.5" rx="1"/>'],
+  wh: ['<path d="M2 9.6L12 4l10 5.6V20a1 1 0 01-1 1H3a1 1 0 01-1-1z"/>', '<rect x="7" y="12.5" width="10" height="8.5" rx="1"/>'],
+  recipe: ['<path d="M5 3.5A1.5 1.5 0 016.5 2H14l5 5v13.5a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 015 20.5z"/>', '<path d="M14 2l5 5h-3.5A1.5 1.5 0 0114 5.5z"/><rect x="8" y="11.5" width="8" height="1.9" rx=".95"/><rect x="8" y="15.3" width="8" height="1.9" rx=".95"/>'],
+  doc: ['<path d="M5 3.5A1.5 1.5 0 016.5 2H14l5 5v13.5a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 015 20.5z"/>', '<path d="M14 2l5 5h-3.5A1.5 1.5 0 0114 5.5z"/>'],
+  shield: ['<path d="M12 2l8.5 3.6v6.2c0 5-3.6 8.7-8.5 10.2-4.9-1.5-8.5-5.2-8.5-10.2V5.6z"/>', '<path d="M10.6 15.6l-3.4-3.4 1.6-1.6 1.8 1.8 4.6-4.6 1.6 1.6z"/>'],
+  cloud: ['<path d="M7 19a5 5 0 01-.7-9.95A6.5 6.5 0 0118.6 9.6 4.7 4.7 0 0117.5 19z"/>', '<path d="M12 9.6l3.7 3.8h-2.5V17h-2.4v-3.6H8.3z"/>'],
+  print: ['<rect x="2.5" y="8" width="19" height="9.5" rx="2.5"/>', '<rect x="6.5" y="3" width="11" height="4" rx="1"/><rect x="6.5" y="13.5" width="11" height="7.5" rx="1"/>'],
+  net: ['<circle cx="12" cy="12" r="9.5"/>', '<path d="M12 2.5c2.5 2.7 3.8 6 3.8 9.5S14.5 18.8 12 21.5c-2.5-2.7-3.8-6-3.8-9.5S9.5 5.2 12 2.5z"/>'],
+  key: ['<circle cx="8" cy="15.5" r="5.5"/>', '<path d="M11 12.1l8.4-8.4 2.1 2.1-1.5 1.5 1.6 1.6-1.6 1.6-1.6-1.6-1.3 1.3 1.1 1.1-1.6 1.6-1.1-1.1-3.4 3.4z"/><circle cx="7.4" cy="16.1" r="1.6"/>'],
+  trash: ['<path d="M5.8 8.5h12.4l-1 11.6a1.6 1.6 0 01-1.6 1.4H8.4a1.6 1.6 0 01-1.6-1.4z"/>', '<rect x="3.5" y="4.6" width="17" height="2.8" rx="1.2"/><rect x="9" y="2.5" width="6" height="2.6" rx="1"/>'],
+  building: ['<path d="M3.5 21V4.5A1.5 1.5 0 015 3h9.5A1.5 1.5 0 0116 4.5V21z"/><path d="M16 9h3A1.5 1.5 0 0120.5 10.5V21H16z"/>', '<rect x="6.5" y="6.5" width="2.4" height="2.4" rx=".5"/><rect x="10.6" y="6.5" width="2.4" height="2.4" rx=".5"/><rect x="6.5" y="10.8" width="2.4" height="2.4" rx=".5"/><rect x="10.6" y="10.8" width="2.4" height="2.4" rx=".5"/><rect x="7.6" y="16" width="4.3" height="5" rx=".8"/>'],
+  toggle: ['<rect x="2" y="6.5" width="20" height="11" rx="5.5"/>', '<circle cx="16.5" cy="12" r="3.8"/>'],
+  sheet: ['<rect x="3" y="3" width="18" height="18" rx="3"/>', '<rect x="3" y="3" width="18" height="4.6" rx="2"/><rect x="6" y="10" width="5" height="2.6" rx=".6"/><rect x="13" y="10" width="5" height="2.6" rx=".6"/><rect x="6" y="14.8" width="5" height="2.6" rx=".6"/><rect x="13" y="14.8" width="5" height="2.6" rx=".6"/>'],
+  spark: ['<path d="M11 3l2.4 6.6L20 12l-6.6 2.4L11 21l-2.4-6.6L2 12l6.6-2.4z"/>', '<path d="M19 2l1 2.8 2.8 1-2.8 1-1 2.8-1-2.8L15.2 6l2.8-1z"/>'],
+  refresh: ['<circle cx="12" cy="12" r="9.5"/>', '<path d="M12 6a6 6 0 015.4 3.4H15.2l3.6 3.6 3.6-3.6h-2.6A8.3 8.3 0 1012 20.3a8.2 8.2 0 006.4-3.1l-1.8-1.4A6 6 0 1112 6z"/>'],
+  clip: ['<rect x="4" y="4" width="16" height="18" rx="2.5"/>', '<rect x="8.5" y="2" width="7" height="4" rx="1.2"/><rect x="7.5" y="10" width="9" height="1.9" rx=".95"/><rect x="7.5" y="13.8" width="9" height="1.9" rx=".95"/><rect x="7.5" y="17.4" width="5.5" height="1.9" rx=".95"/>'],
+  download: ['<circle cx="12" cy="12" r="9.5"/>', '<path d="M10.8 5.5h2.4v6.4H16l-4 4.4-4-4.4h2.8z"/><rect x="7.5" y="17.3" width="9" height="1.9" rx=".95"/>'],
+};
+const SETI = { company: ['building', '#2563eb'], modules: ['toggle', '#7c3aed'], users: ['users', '#db2777'], templates: ['sheet', '#16a34a'], backup: ['cloud', '#0ea5e9'], demo: ['spark', '#f59e0b'], security: ['shield', '#059669'], reset: ['refresh', '#ea580c'], recycle: ['trash', '#e11d48'], audit: ['clip', '#4f46e5'], network: ['net', '#0891b2'], updates: ['download', '#9333ea'], password: ['key', '#ca8a04'] };
+const ic = (n, c) => { const k = c ? vib(c) : '#fff', w = /^#f{3}(f{3})?$/i.test(k), f = FP[n];
+  if (f) return `<svg viewBox="0 0 24 24"><g fill="${k}" fill-opacity="${w ? .45 : .3}">${f[0]}</g><g fill="${k}">${f[1]}</g></svg>`;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="${k}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[n] || P.doc}</svg>`; };
 
 const MODS = [
   { k: 'Inventory', l: 'Inventory', c: '#1e8a57', i: 'box', dts: ['Item', 'Warehouse', 'Stock Transfer', 'Stock Adjustment', 'Scrap Entry', 'Unit Profile', 'Item Group'] },
@@ -63,11 +113,12 @@ const MODS = [
   { k: 'Reports', l: 'Reports', c: '#117a8b', i: 'chart' },
   { k: 'Settings', l: 'Settings', c: '#566573', i: 'gear' },
 ];
-const DTI = { Payroll: ['money', '#0ea5e9'], Payment: ['money', '#0e9f6e'], 'Vehicle Asset': ['truck', '#7c3aed'], 'Loan Installment': ['money', '#6366f1'], Item: ['tag', '#1e8a57'], Warehouse: ['wh', '#239b56'], 'Stock Transfer': ['swap', '#16a085'], 'Stock Adjustment': ['list', '#52be80'], UoM: ['box', '#7dcea0'], 'Unit Profile': ['list', '#00B050'], 'Scrap Entry': ['trash', '#d7353d'], 'Transport Payment': ['truck', '#16a9a5'], 'Item Group': ['list', '#58d68d'],
+const DTI = { Payroll: ['money', '#0ea5e9'], Payment: ['money', '#0e9f6e'], 'Vehicle Asset': ['truck', '#7c3aed'], 'Loan Installment': ['money', '#6366f1'], Item: ['tag', '#16a34a'], Warehouse: ['wh', '#0d9488'], 'Stock Transfer': ['swap', '#2563eb'], 'Stock Adjustment': ['list', '#9333ea'], UoM: ['box', '#7dcea0'], 'Unit Profile': ['list', '#ea580c'], 'Scrap Entry': ['trash', '#d7353d'], 'Transport Payment': ['truck', '#16a9a5'], 'Item Group': ['list', '#db2777'],
   'Purchase Receipt': ['cart', '#2874a6'], Vendor: ['users', '#5dade2'], 'Production Order': ['factory', '#7d3c98'], BOM: ['recipe', '#a569bd'], 'Delivery Order': ['deliver', '#d35400'], Customer: ['users', '#eb984e'],
   'Fleet Expense': ['oil', '#b03a2e'], Fleet: ['truck', '#cb4335'], Driver: ['user', '#e74c3c'], 'Driver Reimbursement': ['money', '#a04000'], 'Fleet Income': ['money', '#1e8449'], 'Partner Transaction': ['money', '#6e2c00'],
   Partner: ['users', '#935116'], 'Expense Type': ['list', '#cd6155'], User: ['user', '#566573'], Role: ['shield', '#2c3e50'], 'Driver Salary': ['money', '#159447'], 'Hired Vehicle': ['truck', '#ef8412'] };
 const CATI = { Summary: 'chart', Item: 'tag', Warehouse: 'wh', Production: 'factory', Driver: 'user', Fleet: 'truck' };
+const CATC = { Summary: '#2563eb', Item: '#16a34a', Warehouse: '#0d9488', Production: '#7c3aed', Driver: '#ea580c', Fleet: '#e11d48' };
 
 /* ---------------- api ---------------- */
 async function api(method, url, body) {
@@ -164,7 +215,7 @@ function askBox(msg, o) {
     const m = document.createElement('div'); m.className = 'modal askm';
     const lines = String(msg).split('\n');
     m.innerHTML = `<div class="card askc"><h3>${esc(o.title || lines[0])}</h3>${(o.title ? lines : lines.slice(1)).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}
-      ${o.input ? `<textarea class="inp" id="askin" rows="${o.rows || 2}" placeholder="${esc(o.placeholder || '')}"></textarea>` : ''}
+      ${o.input ? (o.pw ? `<input class="inp" type="password" id="askin" autocomplete="current-password" placeholder="${esc(o.placeholder || '')}">` : `<textarea class="inp" id="askin" rows="${o.rows || 2}" placeholder="${esc(o.placeholder || '')}"></textarea>`) : ''}
       <div class="askf"><button class="btn" id="askno">${esc(o.no || 'Cancel')}</button><button class="btn ${o.danger ? 'd' : 'p'}" id="askok">${esc(o.ok || 'OK')}</button></div></div>`;
     document.body.appendChild(m);
     const inp = m.querySelector('#askin'); (inp || m.querySelector('#askok')).focus();
@@ -240,9 +291,12 @@ function fmt(v, t) {
   if (t === 'float') return (+v).toLocaleString('en-US', { maximumFractionDigits: 3 });
   if (t === 'int') return (+v).toLocaleString('en-US');
   if (t === 'check') return +v ? '✔' : '';
-  if (t === 'date' && /^\d{4}-\d\d-\d\d$/.test(v)) { const [y, m, d] = v.split('-'); return `${d}-${m}-${y}`; }
+  if (t === 'date' && /^\d{4}-\d\d-\d\d$/.test(v)) return fdate(v, (ME && ME.date_format) || 'DD-MM-YYYY');
   return String(v);
 }
+// date in the chosen format (Settings › Company › Date Format; Auto = the PC's short date)
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], MONF = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function fdate(v, pat) { const [y, m, d] = String(v).slice(0, 10).split('-'); return pat.replace(/YYYY|YY|MMMM|MMM|MM|M|DD|D/g, t => ({ YYYY: y, YY: y.slice(2), MMMM: MONF[+m - 1], MMM: MON3[+m - 1], MM: m, M: String(+m), DD: d, D: String(+d) })[t]); }
 const meta = dt => ME.meta[dt];
 const dn = dt => (ME.meta[dt] && ME.meta[dt].dname) || dt; // display name (e.g. Purchase Receipt -> Goods Receipt)
 const perm = (dt, p) => ME.user.perms[dt] && ME.user.perms[dt][p] && !(ME.demo_mode && p !== 'read'); // demo is read-only
@@ -255,7 +309,7 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60e3)
 // module levels: Receiving / Delivery / Fleet move together; Manufacturing needs all of them; Inventory is the base
 function modCascade(g) { g('inventory').checked = true; } // Receiving, Delivery, Fleet, Manufacturing: each independent
 /* ---------------- shell: topbar + left sidebar (ERPNext style) + workpage ---------------- */
-const SETTINGS_LINKS = () => (ME.user.is_admin ? [['company', 'Company'], ['modules', 'Modules On / Off'], ['users', 'Users & Roles'], ['templates', 'Print Templates (Excel)'], ['backup', 'Backup'], ['demo', 'Demo Data'], ['security', 'Security & Recovery Key'], ['reset', 'Reset Data'], ['recycle', 'Recycle Bin'], ['audit', 'Audit Log']] : []).concat(ME.user.network ? [['network', 'Network: LAN + World Wide']] : []).concat(ME.user.is_admin ? [['updates', 'Updates']] : []).concat([['password', 'My Password']]);
+const SETTINGS_LINKS = () => (ME.user.is_admin ? [['company', 'Company'], ['modules', 'Modules On / Off'], ['users', 'Users & Roles'], ['templates', 'Print Templates (Excel)'], ['backup', 'Backup'], ['demo', 'Demo Data'], ['security', 'Security & Password Reset'], ['reset', 'Reset Data'], ['recycle', 'Recycle Bin'], ['audit', 'Audit Log']] : []).concat(ME.user.network ? [['network', 'Network: LAN + World Wide']] : []).concat(ME.user.is_admin ? [['updates', 'Updates']] : []).concat([['password', 'My Password']]);
 let OPEN = null, CUR = null; // expanded head, active route key
 function sideLinks(m) {
   if (m.k === 'Settings') return SETTINGS_LINKS().map(([k, l]) => ({ h: '#/settings/' + k, l, key: 'settings/' + k }));
@@ -273,6 +327,7 @@ function ensureShell() {
    <div class="aw" id="awbox"><input id="aw" placeholder="Search or type a command…" autocomplete="off"><div class="dd" id="awd"></div></div>
    <div class="me" id="me"><div class="av">${esc((u.full_name || u.username)[0].toUpperCase())}</div><span class="nm">${esc(u.full_name)}</span>
    <div class="menu" id="menu"><a href="#" id="appear">🎨 Appearance</a><a href="#/settings/password">Change Password</a>${u.network ? '<a href="#/settings/network">LAN / World Wide</a>' : ''}<a href="#" id="logout">Logout</a></div></div></header>
+   <nav id="rib" aria-label="Menu"></nav>
    <div class="body"><aside id="side"></aside><div class="scrim" id="scrim"></div><main id="page"></main></div>`;
   $('#me').onclick = e => { e.stopPropagation(); $('#menu').classList.toggle('open'); };
   document.addEventListener('click', () => { const m = $('#menu'); if (m) m.classList.remove('open'); });
@@ -336,9 +391,46 @@ function drawSide() {
     side.dataset.built = 1;
   }
   const act = modOfKey(CUR);
+  drawRibbon(act);
   $$('.grp', side).forEach(g => g.classList.toggle('open', g.dataset.grp === OPEN));
   $$('.head', side).forEach(h => h.classList.toggle('on', h.dataset.key === 'home' ? CUR === 'home' : h.dataset.head === act));
   $$('.kids a', side).forEach(a => a.classList.toggle('on', a.dataset.key === CUR));
+}
+const TILT_SEL = '.kpi,.sc,.pc,.tbpanel,.hgrid .panel,#fin .panel,#recent,.chartp,.top5,.lchart,.app-ic';
+// 3D tilt of cards on hover (Appearance): random side, never more than twice the same; wide cards turn less.
+// The card leaves the tilt only when the mouse leaves the place where the card was flat, so it never flickers.
+(function () {
+  const SEL = TILT_SEL;
+  let last = 1, same = 0, act = null, box = null; const until = new WeakMap();
+  const side = () => { let n = Math.random() < .5 ? -1 : 1; if (n === last) { if (++same > 2) { n = -n; same = 1; } } else same = 1; last = n; return n; };
+  const can = () => document.documentElement.classList.contains('tilt3d') && !(window.matchMedia && matchMedia('(hover: none), (prefers-reduced-motion: reduce)').matches);
+  const off = () => { if (!act) return; act.classList.remove('tilt-on'); until.set(act, performance.now() + 300); act = null; };
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest && e.target.closest(SEL);
+    if (!el || el === act || !can()) return;
+    off(); box = el.getBoundingClientRect();
+    if (performance.now() >= (until.get(el) || 0)) {
+      el.style.setProperty('--side', side());
+      el.style.setProperty('--turn', Math.min(24, Math.asin(Math.min(1, 56 / Math.max(1, el.offsetWidth / 2))) * 180 / Math.PI).toFixed(1) + 'deg');
+    }
+    el.classList.add('tilt-on'); act = el;
+  });
+  document.addEventListener('mousemove', e => { if (act && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom || !act.isConnected)) off(); }, { passive: true });
+  document.addEventListener('mouseleave', off); addEventListener('scroll', off, true); addEventListener('blur', off);
+})();
+// ribbon menu (Appearance › Menu › Ribbon): module tabs on top, the selected module's pages as buttons below
+let RIBTAB = null;
+function drawRibbon(act) {
+  const r = $('#rib'); if (!r) return;
+  if (!document.documentElement.classList.contains('ribbon')) { r.innerHTML = ''; return; }
+  const mods = MODS.filter(modVisible);
+  const tab = RIBTAB || act || (CUR === 'home' ? 'home' : (mods[0] || {}).k);
+  const linkIc = l => { const d = (l.key || '').startsWith('list/') ? l.key.slice(5) : ''; return d ? ic((DTI[d] || ['doc'])[0], (DTI[d] || [0, '#374151'])[1]) : (l.key || '').startsWith('report/') ? (r => ic(CATI[r] || 'chart', CATC[r] || '#2563eb'))((ME.reports.find(x => 'report/' + x.name === l.key) || {}).category) : (s => ic(s[0], s[1]))(SETI[(l.key || '').replace('settings/', '')] || ['gear', '#6b7280']); };
+  const m = mods.find(x => x.k === tab);
+  r.innerHTML = `<div class="rtabs"><a class="rtab${tab === 'home' ? ' on' : ''}" href="#/" data-rt="home">Overview</a>${mods.map(x => `<a class="rtab${x.k === tab ? ' on' : ''}${x.k === act ? ' cur' : ''}" href="#/m/${x.k}" data-rt="${x.k}">${esc(x.l)}</a>`).join('')}</div>
+    <div class="rbar">${m ? sideLinks(m).filter(l => !l.sep).map(l => `<a class="rbtn${l.key === CUR ? ' on' : ''}" href="${l.h}" title="${esc(l.l)}"><span class="rbi">${linkIc(l)}</span><span class="rbl">${esc(l.l)}</span></a>`).join('') : `<a class="rbtn on" href="#/"><span class="rbi">${appIc('Home')}</span><span class="rbl">Overview</span></a>`}</div>`;
+  $$('.rtab', r).forEach(t => t.onclick = () => { RIBTAB = null; });
+  requestAnimationFrame(() => { if (r.offsetHeight) document.documentElement.style.setProperty('--ribh', r.offsetHeight + 'px'); });
 }
 function hashKey() {
   const p = curRoute().replace(/^#\/?/, '').split('?')[0].split('/').map(decodeURIComponent);
@@ -402,7 +494,6 @@ function renderLogin() {
   <button class="btn p" style="width:100%;justify-content:center;padding:10px">Login</button>
   <p style="text-align:center;margin:12px 0 0"><a href="#" id="fgpw" style="font-size:13px">Forgot password?</a></p></form></div>`;
   $('#fgpw').onclick = e => { e.preventDefault(); openForgot(); };
-  bindRecovery();
   $('#lf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
     try { await api('POST', '/api/login', { username: f.get('username'), password: f.get('password') }); await boot(); } catch (x) { err(x); }
@@ -410,7 +501,7 @@ function renderLogin() {
 }
 
 /* ---------------- appearance: top bar colour, theme light / dark / auto, selected head colour (per user) ---------------- */
-const UI_DEF = { topbar: '', theme: 'light', accent: '#00B050' };
+const UI_DEF = { topbar: '', theme: 'light', accent: '#00B050', layout: 'left', tilt: 1 };
 const darkMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 function hexLum(h) { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return 1; const n = parseInt(m[1], 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
 function shade(h, p) { const n = parseInt(h.slice(1), 16); const f = v => Math.max(0, Math.min(255, Math.round(v * (1 + p)))); return '#' + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join(''); }
@@ -420,6 +511,9 @@ function applyUI(p) {
   document.documentElement.classList.toggle('dark', !!dark);
   const st = document.documentElement.style;
   st.setProperty('--ac', p.accent || UI_DEF.accent); st.setProperty('--acd', shade(p.accent || UI_DEF.accent, -.15));
+  document.documentElement.classList.toggle('ribbon', p.layout === 'ribbon');
+  document.documentElement.classList.toggle('tilt3d', p.tilt !== 0 && p.tilt !== false);
+  if ($('#rib')) drawSide();
   if (p.topbar) { st.setProperty('--topbar', p.topbar); st.setProperty('--topfg', hexLum(p.topbar) > .45 ? '#12243a' : '#ffffff'); document.documentElement.classList.add('tb-color'); }
   else { st.removeProperty('--topbar'); st.removeProperty('--topfg'); document.documentElement.classList.remove('tb-color'); }
 }
@@ -431,13 +525,17 @@ function openAppearance() {
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'apm';
   m.innerHTML = `<div class="card apcard"><h3>Appearance</h3><p class="muted">Only for your login. Saved on the server, so it follows you to every device.</p>
     <div class="aprow"><b>Theme</b><div class="seg">${['light', 'dark', 'auto'].map(t => `<button data-theme="${t}" class="${p.theme === t ? 'on' : ''}">${{ light: '☀ Light', dark: '🌙 Dark', auto: '🖥 Auto (system)' }[t]}</button>`).join('')}</div></div>
+    <div class="aprow"><b>Menu</b><div class="seg">${[['left', '▤ Left panel'], ['ribbon', '▭ Ribbon (top)']].map(([v, l]) => `<button data-layout="${v}" class="${p.layout === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="aprow"><b>3D tilt of cards</b><div class="seg">${[[1, 'On'], [0, 'Off']].map(([v, l]) => `<button data-tilt="${v}" class="${(p.tilt ? 1 : 0) === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <div class="aprow"><b>Top bar colour</b><div class="sws">${sw('topbar', ['', '#00B050', '#0f7a39', '#2787df', '#1e3a5f', '#6d28d9', '#ef8412', '#d7353d', '#12243a'])}<label class="swp">Custom <input type="color" data-pick="topbar" value="${p.topbar || '#00B050'}"></label></div></div>
     <div class="aprow"><b>Selected menu colour</b><div class="sws">${sw('accent', ['#00B050', '#0f7a39', '#16a9a5', '#2787df', '#6d28d9', '#ef8412', '#d7353d', '#12243a'])}<label class="swp">Custom <input type="color" data-pick="accent" value="${p.accent}"></label></div></div>
     <div class="apfoot"><button class="btn" id="ap-reset">Reset to default</button><span style="flex:1"></span><button class="btn" id="ap-x">Cancel</button><button class="btn p" id="ap-save">Save</button></div></div>`;
   document.body.appendChild(m);
   const keep = Object.assign({}, ME.ui || {});
-  const redraw = () => { applyUI(p); $$('#apm [data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === p.theme)); $$('#apm .swc').forEach(b => b.classList.toggle('on', (p[b.dataset.k] || '') === b.dataset.c)); };
+  const redraw = () => { applyUI(p); $$('#apm [data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === p.theme)); $$('#apm [data-layout]').forEach(b => b.classList.toggle('on', b.dataset.layout === p.layout)); $$('#apm [data-tilt]').forEach(b => b.classList.toggle('on', +b.dataset.tilt === (p.tilt ? 1 : 0))); $$('#apm .swc').forEach(b => b.classList.toggle('on', (p[b.dataset.k] || '') === b.dataset.c)); };
   $$('#apm [data-theme]').forEach(b => b.onclick = () => { p.theme = b.dataset.theme; redraw(); });
+  $$('#apm [data-layout]').forEach(b => b.onclick = () => { p.layout = b.dataset.layout; redraw(); });
+  $$('#apm [data-tilt]').forEach(b => b.onclick = () => { p.tilt = +b.dataset.tilt; redraw(); });
   $$('#apm .swc').forEach(b => b.onclick = () => { p[b.dataset.k] = b.dataset.c; redraw(); });
   $$('#apm [data-pick]').forEach(i => i.oninput = () => { p[i.dataset.pick] = i.value; redraw(); });
   $('#ap-reset').onclick = () => { Object.assign(p, UI_DEF); redraw(); };
@@ -447,55 +545,64 @@ function openAppearance() {
   $('#ap-save').onclick = async () => { try { ME.ui = await api('PUT', '/api/ui', p); localStorage.setItem('gw-ui', JSON.stringify(ME.ui)); applyUI(ME.ui); toast('Appearance saved', 'ok'); close(); } catch (x) { err(x); } };
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, EMAIL_HINT = 'Password reset codes are sent to this e-mail. Enter a valid e-mail you can open.';
-/* ---------------- support window (Installation Key) ---------------- */
-let RECBUF = '', RECBOUND = false, RECOPEN = '', RECFILE = '';
-function bindRecovery() {
-  if (RECBOUND) return; RECBOUND = true;
-  document.addEventListener('keydown', e => {
-    if (ME || !$('#lf')) return;
-    if (!(e.ctrlKey && e.altKey && e.shiftKey)) { RECBUF = ''; return; }
-    const d = (e.code || '').replace(/^(Digit|Numpad)/, '');
-    if (/^\d$/.test(d)) { e.preventDefault(); RECBUF = (RECBUF + d).slice(-12); }
-  });
-  document.addEventListener('keyup', async e => {
-    if (ME || !$('#lf') || !RECBUF || !['Shift', 'Control', 'Alt'].includes(e.key)) return;
-    const seq = RECBUF; RECBUF = '';
-    try { const r = await api('POST', '/api/recover/open', { seq }); if (r.ok) { RECOPEN = r.open; RECFILE = r.key_file; openRecovery(); } } catch (x) {}
-  });
-}
-function openRecovery() {
+// Country box (required with e-mail and mobile)
+let CTRY = null;
+const countries = async () => CTRY || (CTRY = await api('GET', '/api/countries').catch(() => ({ list: [], guess: '' })));
+const ctryOpts = (L, v) => `<option value="">Select country…</option>` + L.list.map(([n, c]) => `<option value="${esc(n)}" ${n === v ? 'selected' : ''}>${esc(n)}${c ? ' (' + c + ')' : ''}</option>`).join('');
+const ctryFromMobile = (L, m) => { const p = String(m || '').replace(/[\s()-]/g, '').replace(/^00/, '+'); if (!p.startsWith('+')) return ''; const hit = L.list.filter(([, c]) => c && p.startsWith(c)).sort((x, y) => y[1].length - x[1].length)[0]; return hit ? hit[0] : ''; };
+const REQ_HINT = '<p class="muted" style="font-size:12.5px;margin:2px 0 10px">Country, e-mail and mobile are required for password reset and support from Green Digitize.</p>';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, EMAIL_HINT = 'Enter a valid e-mail (name@example.com).';
+/* ---------------- forgot password: Green Keygen (only on the computer where the software runs) ---------------- */
+function openForgot() {
   if ($('#recm')) return;
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'recm';
-  m.innerHTML = `<form class="lcard" id="recf" style="max-width:400px" autocomplete="off"><h1 style="font-size:19px;margin-top:0">🔐 Password Recovery</h1>
-    <p>Open the file <b>recovery-key.txt</b> on the server computer and enter the key from it:</p>
-    <div id="rs1"><div class="fld"><label>Recovery Key file on this server</label><div class="mid"><code id="rmid" style="font-size:12.5px;word-break:break-all">…</code><button type="button" class="btn sm" id="rmcp">Copy</button></div></div>
-    <div class="fld"><label>Recovery Key</label><input class="inp" id="rkey" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="font-family:monospace;letter-spacing:1px"></div>
-    <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Verify Key</button><button type="button" class="btn" id="rcx">Cancel</button></div></div>
-    <div id="rs2" style="display:none"><div class="fld"><label>User</label><select class="inp" id="ruser"></select></div>
-    <div class="fld"><label>New Password</label><input class="inp" type="password" id="rnew" autocomplete="new-password"></div>
-    <div class="fld"><label>Confirm Password</label><input class="inp" type="password" id="rcon" autocomplete="new-password"></div>
-    <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Reset Password</button><button type="button" class="btn" id="rcx2">Cancel</button></div></div></form>`;
+  m.innerHTML = `<form class="lcard fgcard" id="fgf" autocomplete="off"><h1 style="font-size:19px;margin-top:0">🔑 Reset Password</h1>
+    <div id="fs0"><p class="muted" id="fgmsg">Loading…</p></div>
+    <div id="fs1" style="display:none"><div class="fgcols"><div>
+      <div class="grid2"><div class="fld"><label>Machine ID</label><div class="mid"><code id="fgmid">…</code></div></div><div class="fld"><label>Licence ID</label><div class="mid"><code id="fglic">…</code></div></div></div>
+      <div class="fld"><label>Your e-mail</label><input class="inp" id="fgem" type="email" placeholder="name@example.com"></div>
+      <div class="fld"><label>Your mobile</label><input class="inp" id="fgmo" inputmode="tel" placeholder="+966 5x xxx xxxx"></div>
+      <p><button type="button" class="btn p" id="fgmake" style="width:100%;justify-content:center">1 · Make code</button></p></div><div>
+      <div id="fgreq" style="display:none"><div class="fld"><label>Request code – send it to <b id="fgto"></b></label><textarea class="inp" id="fgcode" rows="3" readonly style="font-family:monospace;font-size:12px;word-break:break-all"></textarea></div>
+        <p style="display:flex;gap:8px"><button type="button" class="btn" id="fgcopy">⧉ Copy</button><a class="btn" id="fgmail">✉ Open e-mail</a></p>
+        <p class="muted" style="font-size:12.5px" id="fgsub"></p></div>
+      <div class="fld"><label>2 · Key from Green Digitize (GKEY1…)</label><textarea class="inp" id="fgkey" rows="3" placeholder="Paste the key here" style="font-family:monospace;font-size:12px;word-break:break-all"></textarea></div></div></div>
+      <div class="fgfoot"><button class="btn p" style="flex:1;justify-content:center">3 · Check key</button><button type="button" class="btn fgx">Cancel</button></div></div>
+    <div id="fs2" style="display:none"><div class="fld"><label>Admin user</label><select class="inp" id="ruser"></select></div>
+      <div class="fld"><label>New Password</label><input class="inp" type="password" id="rnew" autocomplete="new-password"></div>
+      <div class="fld"><label>Confirm Password</label><input class="inp" type="password" id="rcon" autocomplete="new-password"></div>
+      <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Save New Password</button><button type="button" class="btn fgx">Cancel</button></div></div>
+    <p class="muted fgx0" style="text-align:right;margin:10px 0 0"><button type="button" class="btn sm fgx" id="fgclose" style="display:none">Close</button></p></form>`;
   document.body.appendChild(m);
-  let tok = null;
+  let tok = null, info = null;
   const close = () => m.remove();
-  $('#rcx').onclick = close; $('#rcx2').onclick = close;
-  m.onclick = e => { if (e.target === m) close(); };
-  $('#rkey').focus();
-  $('#rmid').textContent = RECFILE;
-  $('#rmcp').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('#rmid').textContent); toast('Path copied', 'ok'); };
-  $('#rkey').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#recf').requestSubmit(); } };
-  $('#recf').onsubmit = async e => {
+  $$('.fgx', m).forEach(b => b.onclick = close); m.onclick = e => { if (e.target === m) close(); };
+  api('GET', '/api/reset/info').then(r => {
+    info = r; $('#fs0').style.display = 'none'; $('#fs1').style.display = '';
+    $('#fgmid').textContent = r.machine_id; $('#fglic').textContent = r.licence_id; $('#fgto').textContent = r.to;
+    $('#fgsub').innerHTML = `Subject: <b>${esc(r.subject)}</b>. Green Digitize sends back a key; paste it below.`;
+    $('#fgem').value = r.email || ''; $('#fgmo').value = r.mobile || '';
+    (r.email ? (r.mobile ? $('#fgmake') : $('#fgmo')) : $('#fgem')).focus();
+  }).catch(x => { $('#fgmsg').innerHTML = esc(x.message || 'Not available'); $('#fgclose').style.display = ''; });
+  $('#fgmake').onclick = async () => {
+    try {
+      const r = await api('POST', '/api/reset/request', { email: $('#fgem').value, mobile: $('#fgmo').value });
+      $('#fgcode').value = r.code; $('#fgreq').style.display = ''; setTimeout(() => $('#fgreq').scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30);
+      $('#fgmail').href = `mailto:${info.to}?subject=${encodeURIComponent(info.subject)}&body=${encodeURIComponent('Request code:\n' + r.code + '\n\nE-mail: ' + $('#fgem').value + '\nMobile: ' + $('#fgmo').value)}`;
+      toast('Code made. Copy it and e-mail it to Green Digitize.', 'ok');
+    } catch (x) { err(x); }
+  };
+  $('#fgcopy').onclick = () => { const t = $('#fgcode'); t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.resolve(document.execCommand('copy'))).then(() => toast('Code copied', 'ok')); };
+  $('#fgf').onsubmit = async e => {
     e.preventDefault();
     try {
       if (!tok) {
-        const r = await api('POST', '/api/recover/verify', { key: $('#rkey').value, open: RECOPEN });
-        tok = r.token; $('#ruser').innerHTML = r.users.map(u => `<option value="${esc(u.name)}">${esc(u.name)} · ${esc(u.full_name || '')}${u.is_admin ? ' (admin)' : ''}</option>`).join('');
-        $('#rs1').style.display = 'none'; $('#rs2').style.display = ''; $('#rnew').focus(); toast('Key accepted', 'ok');
+        const r = await api('POST', '/api/reset/check', { key: $('#fgkey').value });
+        tok = r.token; $('#ruser').innerHTML = r.users.map(u => `<option value="${esc(u.name)}">${esc(u.name)}${u.full_name ? ' · ' + esc(u.full_name) : ''}</option>`).join('');
+        $('#fs1').style.display = 'none'; $('#fs2').style.display = ''; m.scrollTop = 0; $('#rnew').focus();
       } else {
-        await api('POST', '/api/recover/reset', { token: tok, username: $('#ruser').value, new_password: $('#rnew').value, confirm: $('#rcon').value });
-        toast('Password reset. Login with the new password.', 'ok'); close();
-        const u = $('#lf [name=username]'); if (u) { u.value = $('#ruser') ? '' : ''; }
+        await api('POST', '/api/reset/save', { token: tok, username: $('#ruser').value, new_password: $('#rnew').value, confirm: $('#rcon').value });
+        toast('Password changed. Login with the new password.', 'ok'); close();
       }
     } catch (x) { err(x); }
   };
@@ -1289,7 +1396,7 @@ function treeRows(o) {
 function renderReports() {
   const cats = ['Summary', 'Item', 'Warehouse', 'Production', 'Driver', 'Fleet'];
   shell([['Overview', '#/'], ['Reports']], `<div class="ph"><div><h1>Reports</h1><p>Item · Warehouse · Production · Driver · Fleet</p></div></div>
-   ${cats.map(c => { const rs = ME.reports.filter(r => r.category === c); return rs.length ? `<h2 class="sec">${c}</h2><div class="scs">${rs.map(r => `<a class="sc" href="#/report/${r.name}"><span class="sci">${ic(CATI[c] || 'chart', '#374151')}</span><span class="sct"><b>${esc(r.label.replace(/\s*\(.*\)/, ''))}</b><small>${esc((r.label.match(/\((.*)\)/) || [, c])[1])}</small></span></a>`).join('')}</div>` : ''; }).join('')}`, 'm/Reports');
+   ${cats.map(c => { const rs = ME.reports.filter(r => r.category === c); return rs.length ? `<h2 class="sec">${c}</h2><div class="scs">${rs.map(r => `<a class="sc" href="#/report/${r.name}"><span class="sci">${ic(CATI[c] || 'chart', CATC[c] || '#2563eb')}</span><span class="sct"><b>${esc(r.label.replace(/\s*\(.*\)/, ''))}</b><small>${esc((r.label.match(/\((.*)\)/) || [, c])[1])}</small></span></a>`).join('')}</div>` : ''; }).join('')}`, 'm/Reports');
 }
 async function renderReport(name, qs) {
   const R = ME.reports.find(r => r.name === name); if (!R) return go('#/m/Reports');
@@ -1355,14 +1462,17 @@ async function renderSettings(sec) {
   const sp = $('#sp');
   try {
     if (sec === 'company') {
-      const c = await api('GET', '/api/settings/company');
-      const fs = [['company_name', 'Company Name'], ['address', 'Address'], ['phone', 'Phone'], ['email', 'Email'], ['tax_id', 'VAT / Tax No'], ['cr_no', 'CR No'], ['currency', 'Currency (e.g. SAR, PKR)'], ['vat_rate', 'VAT % (e.g. 15)']];
-      sp.innerHTML = `<div class="card"><div class="grid">${fs.map(([k, l]) => `<div class="fld"><label>${l}${k === 'email' ? ' *' : ''}</label><input class="inp" data-k="${k}" value="${esc(c[k])}"${k === 'email' ? ' type="email" placeholder="name@example.com"' : ''}>${k === 'email' ? `<small class="ehint">⚠ ${EMAIL_HINT}</small>` : ''}</div>`).join('')}
+      const [c, dfs, L] = await Promise.all([api('GET', '/api/settings/company'), api('GET', '/api/settings/date-formats').catch(() => ({ choices: ['auto'], pc: '', sample: [''] })), countries()]);
+      if (!c.country) c.country = ctryFromMobile(L, c.phone) || L.guess || '';
+      const fs = [['company_name', 'Company Name *'], ['address', 'Address'], ['phone', 'Mobile *'], ['email', 'E-mail *'], ['tax_id', 'VAT / Tax No'], ['cr_no', 'CR No'], ['currency', 'Currency (e.g. SAR, PKR)'], ['vat_rate', 'VAT % (e.g. 15)']];
+      sp.innerHTML = `<div class="card">${REQ_HINT}<div class="grid">${fs.map(([k, l]) => `<div class="fld"><label>${l}</label><input class="inp" data-k="${k}" value="${esc(c[k])}"${k === 'email' ? ' type="email" placeholder="name@example.com"' : k === 'phone' ? ' placeholder="+966 5x xxx xxxx"' : ''}></div>`).join('')}
+        <div class="fld"><label>Country *</label><select class="inp" data-k="country">${ctryOpts(L, c.country)}</select></div>
         <div class="fld"><label>VAT Registered (VAT on expense bills is recoverable)</label><select class="inp" data-k="vat_registered"><option value="0" ${+c.vat_registered ? '' : 'selected'}>No — VAT is part of the expense</option><option value="1" ${+c.vat_registered ? 'selected' : ''}>Yes — VAT goes to VAT Input</option></select></div>
+        <div class="fld"><label>Date Format</label><select class="inp" data-k="date_format" id="dfmt">${dfs.choices.map((f, i) => `<option value="${f}" ${(c.date_format || 'auto') === f ? 'selected' : ''}>${f === 'auto' ? 'Auto — same as this PC (' + esc(dfs.pc) + ')' : esc(f)} · ${esc(dfs.sample[i])}</option>`).join('')}</select></div>
         <div class="fld"><label>Logo (used in print templates as {{company.logo}})</label><div class="img">${c.logo ? `<img src="${esc(c.logo)}">` : ''}<label class="btn sm">Upload Logo<input type="file" accept="image/*" id="logo" hidden></label></div></div></div>
         <p><button class="btn p" id="sv">💾 Save</button></p></div>`;
       $('#logo').onchange = async e => { const f = e.target.files[0]; const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); }); const r = await api('POST', '/api/upload', { name: f.name, data }); c.logo = r.url; await api('PUT', '/api/settings/company', c); renderSettings('company'); };
-      $('#sv').onclick = async () => { for (const el of $$('[data-k]', sp)) c[el.dataset.k] = el.value; if (c.email && !EMAIL_RE.test(String(c.email).trim())) return err(new Error('Enter a valid e-mail: ' + EMAIL_HINT)); try { ME.company = await api('PUT', '/api/settings/company', c); toast('Company settings saved', 'ok'); renderSettings('company'); } catch (e) { err(e); } };
+      $('#sv').onclick = async () => { for (const el of $$('[data-k]', sp)) c[el.dataset.k] = el.value; try { ME.company = await api('PUT', '/api/settings/company', c); ME.date_format = ME.company.date_pattern || ME.date_format; delete ME.company.date_pattern; toast('Company settings saved', 'ok'); renderSettings('company'); } catch (e) { err(e); } };
     }
     if (sec === 'users') {
       // drivers only when Fleet is on — users and roles never depend on it
@@ -1436,11 +1546,11 @@ async function renderSettings(sec) {
     if (sec === 'recycle') {
       const draw = async () => {
         const rows = await api('GET', '/api/recycle');
-        sp.innerHTML = `<div class="note">Deleted records wait here. <b>Restore</b> puts a record back exactly as it was. Nothing is ever lost: removing a record for good needs the <b>Installation Key</b> of this machine from Green Digitize.</div>
+        sp.innerHTML = `<div class="note">Deleted records wait here. <b>Restore</b> puts a record back exactly as it was. Nothing is ever lost: removing a record for good asks for your password.</div>
           ${rows.length ? `<div class="tscroll"><table class="tbl resp"><thead><tr><th>Document</th><th>Deleted by</th><th>When (UTC)</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td data-l="Document"><b>${esc(dn(r.doctype))}</b> ${esc(r.name)}</td><td data-l="By">${esc(r.deleted_by)}</td><td data-l="When">${esc(r.deleted_at)}</td>
-            <td style="white-space:nowrap"><button class="btn sm p" data-rs="${r.id}">↺ Restore</button> <button class="btn sm d" data-pg="${r.id}" title="Remove for good (installation key)">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">The Recycle Bin is empty.</div>'}`;
+            <td style="white-space:nowrap"><button class="btn sm p" data-rs="${r.id}">↺ Restore</button> <button class="btn sm d" data-pg="${r.id}" title="Remove for good (your password)">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">The Recycle Bin is empty.</div>'}`;
         $$('[data-rs]', sp).forEach(b => b.onclick = async () => { try { const r = await api('POST', `/api/recycle/${b.dataset.rs}/restore`); toast(`${r.name} restored`, 'ok'); draw(); } catch (e) { err(e); } });
-        $$('[data-pg]', sp).forEach(b => b.onclick = async () => { const k = await askBox('Remove for good', { input: 1, title: 'Remove for good', placeholder: 'Installation Key of this machine', ok: 'Remove', danger: 1 }); if (!k) return; try { await api('POST', `/api/recycle/${b.dataset.pg}/purge`, { key: k }); toast('Removed for good', 'ok'); draw(); } catch (e) { err(e); } });
+        $$('[data-pg]', sp).forEach(b => b.onclick = async () => { const k = await askBox('Remove for good', { input: 1, pw: 1, title: 'Remove for good', placeholder: 'Your password', ok: 'Remove', danger: 1 }); if (!k) return; try { await api('POST', `/api/recycle/${b.dataset.pg}/purge`, { password: k }); toast('Removed for good', 'ok'); draw(); } catch (e) { err(e); } });
       };
       return draw();
     }
@@ -1495,28 +1605,14 @@ async function renderSettings(sec) {
       };
     }
     if (sec === 'security') {
-      const k = await api('GET', '/api/settings/recovery'), sm = await api('GET', '/api/settings/smtp');
+      const o = await api('GET', '/api/settings/reset-owner');
       sp.innerHTML = `<div class="card" style="max-width:760px"><h2 class="sec" style="margin-top:0">Forgot password</h2>
-        <p>On the <b>login page</b> click <b>Forgot password?</b> A 6-digit code goes to the company e-mail <b>${esc(sm.company_email || '(not saved – Settings › Company)')}</b>. The code <b>and</b> the Recovery Key below are both needed to set a new password.</p>
-        <h2 class="sec">E-mail for password reset (SMTP)</h2>
-        <p style="color:var(--mu);font-size:13px">Gmail: server smtp.gmail.com, port 465, your Gmail address, and an <b>App Password</b> (Google Account › Security › 2-Step Verification › App passwords), not the normal password.</p>
-        <div class="grid"><div class="fld"><label>SMTP Server</label><input class="inp" id="smh" value="${esc(sm.host)}"></div><div class="fld"><label>Port</label><input class="inp" id="smp" value="${esc(sm.port)}"></div>
-        <div class="fld"><label>E-mail (login)</label><input class="inp" id="smu" type="email" value="${esc(sm.user)}" placeholder="name@gmail.com"></div><div class="fld"><label>App Password ${sm.pass_set ? '(saved – leave empty to keep)' : ''}</label><input class="inp" id="smw" type="password" autocomplete="new-password"></div></div>
-        <p><button class="btn p" id="sms">💾 Save e-mail settings</button> <button class="btn" id="smt">✉ Send test e-mail</button></p>
-        <h2 class="sec">Recovery Key</h2>
-        <div class="wwurl" style="background:#f9fafb;border-color:var(--bd)"><small style="color:var(--mu)">Your recovery key</small><code id="rk" style="font-size:18px;letter-spacing:1px;background:none;border:0">•••••-•••••-•••••-•••••</code>
-          <button class="btn sm" id="rks">Show</button><button class="btn sm" id="rkc">Copy</button><a class="btn sm" href="/api/settings/recovery/download">⬇ Save as .txt</a></div>
-        <p style="color:var(--mu);font-size:13px">Saved on the server drive: <code>${esc(k.file)}</code>. Write it on paper or keep the .txt on a USB. Anyone with this key can reset passwords.</p>
-        <h2 class="sec">Machine ID</h2><p>Last option, if the e-mail or the key is lost: write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a> with this Machine ID. The <b>Installation Key</b> made for this PC is also needed to remove records from the Recycle Bin for good.</p>
-        <div class="mid"><code>${esc(k.machine_id || '')}</code></div>
-        <p><button class="btn d" id="rkn">Generate new key</button> <span style="color:var(--mu);font-size:12.5px">(old key stops working)</span></p></div>`;
-      let key = k.key;
-      const smv = () => ({ host: $('#smh').value, port: $('#smp').value, user: $('#smu').value, pass: $('#smw').value });
-      $('#sms').onclick = async () => { try { await api('POST', '/api/settings/smtp', smv()); $('#smw').value = ''; toast('E-mail settings saved', 'ok'); } catch (e) { err(e); } };
-      $('#smt').onclick = async () => { try { await api('POST', '/api/settings/smtp', smv()); $('#smw').value = ''; const r = await api('POST', '/api/settings/smtp/test'); toast('Test e-mail sent to ' + r.to, 'ok'); } catch (e) { err(e); } };
-      $('#rks').onclick = () => { const s = $('#rk').textContent.startsWith('•'); $('#rk').textContent = s ? key : '•••••-•••••-•••••-•••••'; $('#rks').textContent = s ? 'Hide' : 'Show'; };
-      $('#rkc').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(key); toast('Recovery key copied', 'ok'); };
-      $('#rkn').onclick = async () => { if (!await askBox('Generate a new recovery key? The old key will stop working.')) return; const r = await api('POST', '/api/settings/recovery/new'); key = r.key; $('#rk').textContent = key; $('#rks').textContent = 'Hide'; toast('New recovery key created – save it now', 'ok'); };
+        <p>On the <b>login page</b> of this computer click <b>Forgot password?</b>. It makes a request code with the Machine ID and Licence ID below; e-mail it to Green Digitize, who sends back a key. The key works once, for 7 days, only on this computer, and opens the new password window for an admin user. From the LAN or World Wide it is not available.</p>
+        <div class="grid2"><div class="fld"><label>Machine ID</label><div class="mid"><code>${esc(o.machine_id)}</code></div></div><div class="fld"><label>Licence ID</label><div class="mid"><code>${esc(o.licence_id)}</code></div></div></div>
+        <h2 class="sec">Owner (checked by Green Digitize before a key is made)</h2>
+        <div class="grid2"><div class="fld"><label>Owner e-mail</label><input class="inp" id="owe" type="email" value="${esc(o.email)}" placeholder="name@example.com"></div><div class="fld"><label>Owner mobile</label><input class="inp" id="owm" inputmode="tel" value="${esc(o.mobile)}" placeholder="+966 5x xxx xxxx"></div></div>
+        <p><button class="btn p" id="ows">💾 Save</button></p></div>`;
+      $('#ows').onclick = async () => { try { await api('PUT', '/api/settings/reset-owner', { email: $('#owe').value, mobile: $('#owm').value }); toast('Saved', 'ok'); } catch (e) { err(e); } };
     }
     if (sec === 'reset') {
       sp.innerHTML = `<div class="card" style="max-width:760px"><div class="note" style="border-left-color:var(--red)">A <b>backup is made automatically</b> before reset (Settings › Backup can restore it).</div>
@@ -1562,11 +1658,12 @@ function renderSetup(step, st) {
   if (step === 1) body = `<h2>Welcome to Green Warehouse Management</h2><p class="muted">One company, one setup. How would you like to start?</p>
     <label class="wz-opt"><input type="radio" name="wz" value="fresh" ${st.demo === false ? 'checked' : ''}><span><b>Set up my company</b><small>Empty system. Enter your company, choose modules and warehouses. Nothing else is added.</small></span></label>
     <label class="wz-opt"><input type="radio" name="wz" value="demo" ${st.demo ? 'checked' : ''}><span><b>Explore with demo data</b><small>"Green Digitize" fabric factory: 2 raw stores, Production 1, 3 finished stores, Recycle, Scrap, BOMs with 12% / 15% scrap, own & hired transport, payroll. Demo is read-only; remove it later in Settings › Demo Data and this setup opens again for your real company.</small></span></label>`;
-  if (step === 2) body = `<h2>Your company</h2><div class="grid">
+  if (step === 2) body = `<h2>Your company</h2>${REQ_HINT}<div class="grid">
     <div class="fld"><label>Company Name *</label><input class="inp" id="wz-cn" value="${esc(st.company_name)}" autofocus></div>
     <div class="fld"><label>Currency</label><input class="inp" id="wz-cur" value="${esc(st.currency)}" placeholder="PKR, SAR, USD"></div>
-    <div class="fld"><label>Phone</label><input class="inp" id="wz-ph" value="${esc(st.phone)}"></div>
-    <div class="fld"><label>Company E-mail *</label><input class="inp" id="wz-em" type="email" value="${esc(st.email || '')}" placeholder="name@example.com"><small class="ehint">⚠ ${EMAIL_HINT}</small></div>
+    <div class="fld"><label>Mobile *</label><input class="inp" id="wz-ph" value="${esc(st.phone)}" placeholder="+966 5x xxx xxxx"></div>
+    <div class="fld"><label>E-mail *</label><input class="inp" id="wz-em" type="email" value="${esc(st.email || '')}" placeholder="name@example.com"></div>
+    <div class="fld"><label>Country *</label><select class="inp" id="wz-co">${ctryOpts(WZL, st.country || WZL.guess)}</select></div>
     <div class="fld"><label>Address</label><input class="inp" id="wz-ad" value="${esc(st.address)}"></div></div>`;
   if (step === 3) body = `<h2>What does this company do?</h2><p class="muted">You can change this any time in Settings › Modules.</p><div class="panel">${[['inventory', 'Inventory', 'Base: items, warehouses, stock'], ['purchase', 'Receiving', 'Goods receipts from vendors'], ['delivery', 'Delivery', 'Delivery orders to customers'], ['fleet', 'Fleet', 'Own & hired vehicles, drivers, salaries, expenses'], ['manufacturing', 'Manufacturing', 'BOM, scrap / recycle, production'], ['prices', 'Prices & Stock Value', 'Optional: values of goods']].map(([k, t, d]) =>
     `<label class="mrow"><span class="sct"><b>${t}</b><small>${d}</small></span><span class="sw"><input type="checkbox" data-m="${k}" ${+st.modules[k] ? 'checked' : ''} ${k === 'inventory' ? 'disabled' : ''}><i></i></span></label>`).join('')}</div>`;
@@ -1576,7 +1673,7 @@ function renderSetup(step, st) {
   APP().innerHTML = `<div class="wz"><div class="wz-card"><div class="wz-logo">${ic('box', '#16a34a')}<b>Green Warehouse Management</b></div>${head}<div class="wz-body">${body}</div>
     <div class="wz-foot">${step > 1 ? '<button class="btn" id="wz-back">← Back</button>' : '<span></span>'}<button class="btn p" id="wz-next">${step === 4 || (step === 1 && st.demo) ? 'Finish ✔' : 'Next →'}</button></div></div></div>`;
   const keep = () => {
-    if (step === 2) { st.company_name = $('#wz-cn').value.trim(); st.currency = $('#wz-cur').value.trim() || 'PKR'; st.phone = $('#wz-ph').value; st.address = $('#wz-ad').value; st.email = $('#wz-em').value.trim(); }
+    if (step === 2) { st.company_name = $('#wz-cn').value.trim(); st.currency = $('#wz-cur').value.trim() || 'PKR'; st.phone = $('#wz-ph').value; st.address = $('#wz-ad').value; st.email = $('#wz-em').value.trim(); st.country = $('#wz-co').value; }
     if (step === 3) $$('[data-m]').forEach(c => st.modules[c.dataset.m] = c.checked ? 1 : 0);
     if (step === 4) st.warehouses = st.warehouses.map((w, i) => [$(`[data-wn="${i}"]`).value, $(`[data-wt="${i}"]`).value]);
   };
@@ -1588,25 +1685,30 @@ function renderSetup(step, st) {
     keep();
     if (step === 1 && st.demo === null) return toast('Choose one option', 'err');
     if (step === 2 && !st.company_name) return toast('Enter your company name', 'err');
-    if (step === 2 && !EMAIL_RE.test(st.email || '')) return toast('Enter a valid company e-mail: ' + EMAIL_HINT, 'err');
+    if (step === 2 && String(st.phone || '').replace(/\D/g, '').length < 7) return toast('Enter the mobile number with country code', 'err');
+    if (step === 2 && !EMAIL_RE.test(st.email || '')) return toast(EMAIL_HINT, 'err');
+    if (step === 2 && !st.country) return toast('Select the country', 'err');
+    if (step === 2 && st.email && !EMAIL_RE.test(st.email)) return toast(EMAIL_HINT, 'err');
     if ((step === 1 && st.demo) || step === 4) {
       e.target.disabled = true; e.target.textContent = st.demo ? 'Loading demo…' : 'Saving…';
       try {
-        await api('POST', '/api/setup', st.demo ? { demo: 1 } : { company_name: st.company_name, currency: st.currency, phone: st.phone, address: st.address, email: st.email, modules: st.modules, warehouses: st.warehouses.filter(w => w[0].trim()).map(w => ({ name: w[0].trim(), type: w[1] })) });
+        await api('POST', '/api/setup', st.demo ? { demo: 1 } : { company_name: st.company_name, currency: st.currency, phone: st.phone, address: st.address, email: st.email, country: st.country, modules: st.modules, warehouses: st.warehouses.filter(w => w[0].trim()).map(w => ({ name: w[0].trim(), type: w[1] })) });
         history.replaceState(null, '', '/green/overview'); ME = null; return boot();
       } catch (x) { e.target.disabled = false; e.target.textContent = 'Finish ✔'; return err(x); }
     }
     renderSetup(step + 1, st);
   };
 }
+let WZL = { list: [], guess: '' };
 async function boot() {
   try {
     ME = await api('GET', '/api/me'); applyUI(ME.ui); try { localStorage.setItem('gw-ui', JSON.stringify(ME.ui || {})); } catch (e) {}
-    if (ME.setup_needed) return renderSetup();
-    const h0 = curRoute(); setRoute(h0); if (!HIST.length) HIST.push(h0);
+    if (ME.setup_needed) { WZL = await countries(); return renderSetup(); }
+    let h0 = curRoute();
+    if (ME.company_incomplete) { h0 = '#/settings/company'; setTimeout(() => toast('Please complete Country, E-mail and Mobile', 'err'), 400); } setRoute(h0); if (!HIST.length) HIST.push(h0);
     const atHome = h0 === '#/' || h0 === '#';
     route();
-    if (atHome) setTimeout(openApps, 60); // the app opens on the main menu (Odoo style)
+    if (atHome && !ME.company_incomplete) setTimeout(openApps, 60); // the app opens on the main menu (Odoo style)
   } catch (e) { if (!ME) renderLogin(); }
 }
 /* link dropdowns: open on every click / focus, close on outside click, Esc or page scroll (not when scrolling the list itself) */

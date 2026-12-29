@@ -180,7 +180,7 @@ function fmtVal(v, numFmt, fieldType, cur) {
     return n.toLocaleString('en-US', { maximumFractionDigits: 3 });
   }
   if (fieldType === 'check') return v ? 'Yes' : 'No';
-  if (fieldType === 'date' && /^\d{4}-\d\d-\d\d$/.test(v)) { const [y, m, d] = String(v).split('-'); return `${d}-${m}-${y}`; }
+  if (fieldType === 'date' && /^\d{4}-\d\d-\d\d$/.test(v)) return require('./datefmt').format(v);
   return String(v);
 }
 function cellText(cell) {

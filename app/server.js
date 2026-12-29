@@ -75,12 +75,12 @@ app.get('/api/me', wrap(req => {
   // link targets must be known to the UI even if not readable
   const st = C.setupState();
   return { user: u, meta, modules: C.modules(), reports: Reports.listReports(u), company: C.getSingle('company'), version: VERSION, lan: u.network ? lanUrls() : [],
-    setup_needed: !st.done && !!u.is_admin, demo_mode: Demo.status().loaded, ui: C.getSingle('ui:' + u.username, {}) };
+    setup_needed: !st.done && !!u.is_admin, demo_mode: Demo.status().loaded, date_format: require('./datefmt').pattern(), company_incomplete: (() => { if (!u.is_admin || !st.done || Demo.status().loaded) return 0; const c = C.getSingle('company'); return !c.country || !/@/.test(c.email || '') || String(c.phone || '').replace(/\D/g, '').length < 7 ? 1 : 0; })(), ui: C.getSingle('ui:' + u.username, {}) };
 }));
-// appearance per user (top bar colour, theme, selected menu colour)
+// appearance per user (top bar colour, theme, selected menu colour, left panel or ribbon, 3D tilt of cards)
 app.put('/api/ui', wrap(req => {
   const b = req.body || {}, hex = v => /^#[0-9a-fA-F]{6}$/.test(v || '') ? v : '';
-  const p = { topbar: hex(b.topbar), theme: ['light', 'dark', 'auto'].includes(b.theme) ? b.theme : 'light', accent: hex(b.accent) || '#00B050' };
+  const p = { topbar: hex(b.topbar), theme: ['light', 'dark', 'auto'].includes(b.theme) ? b.theme : 'light', accent: hex(b.accent) || '#00B050', layout: b.layout === 'ribbon' ? 'ribbon' : 'left', tilt: b.tilt === false || b.tilt === 0 || b.tilt === '0' ? 0 : 1 };
   C.setSingle('ui:' + req.user.username, p); return p;
 }));
 // first-run setup (fresh install only). Upgrades / reinstalls with data never reach here.
@@ -90,10 +90,10 @@ app.post('/api/setup', wrap(req => {
   const b = req.body || {};
   if (b.demo) { const r = Demo.load({}); C.setSingle('setup', { done: 1, demo: 1 }); return r; }
   const name = String(b.company_name || '').trim();
-  if (!name) throw new C.UserError('Enter your company name');
+  needCompany(Object.assign({}, b));
   const co = C.getSingle('company');
-  C.setSingle('company', Object.assign({}, co, { company_name: name, currency: String(b.currency || co.currency || 'PKR').trim().toUpperCase(), address: b.address || '', phone: b.phone || '', email: b.email || '', tax_id: b.tax_id || '' }));
-  const m = C.normModules(b.modules || {}); m.inventory = 1; C.setSingle('modules', C.normModules(m));
+  C.setSingle('company', Object.assign({}, co, { company_name: name, currency: String(b.currency || co.currency || 'PKR').trim().toUpperCase(), address: b.address || '', phone: b.phone || '', email: b.email || '', country: b.country || '', tax_id: b.tax_id || '' }));
+  const m = C.normModules(b.modules || {}); m.inventory = 1; C.setSingle('modules', C.normModules(m)); setTimeout(() => register('First setup'), 2000);
   const sys = { username: 'system', is_admin: 1, warehouses: [], drivers: [], perms: new Proxy({}, { get: () => ({ read: 1, create: 1, write: 1, submit: 1, cancel: 1, delete: 1 }) }) };
   for (const w of (b.warehouses || [])) {
     const wn = String(w.name || '').trim(); if (!wn || C.exists('Warehouse', wn)) continue;
@@ -117,118 +117,79 @@ app.post('/api/change-password', wrap(req => {
   return { ok: 1, logged_out: mode !== 'others' };
 }));
 
-/* ---------- password recovery
-   normal: login page › "Forgot password?" › code sent to the company email + this PC's Recovery Key
-   Green Digitize support: hidden window with the Installation Key (made from the Machine ID) ---------- */
-const KEYFILE = path.join(C.DATA, 'recovery-key.txt');
-const keyText = k => `GREEN WAREHOUSE MANAGEMENT - RECOVERY KEY\r\n\r\n${k}\r\n\r\nKeep this key safe. If a password is forgotten: on the login page click "Forgot password?",\r\nsend the code to the company email, then enter that code and this key.\r\n`;
-function newRecoveryKey() {
-  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.randomBytes(20);
-  const k = Array.from(b, x => A[x % A.length]).join('').match(/.{5}/g).join('-');
-  fs.writeFileSync(KEYFILE, keyText(k));
-  return k;
+/* ---------- password reset with Green Keygen (same method in every Green Digitize software, see reset.js)
+   Login › Forgot password? (only on the computer where the software runs) › request code GREQ1 › e-mail it to Green Digitize
+   › the key GKEY1 made by Green Keygen opens the new password window. Only the public key is in this software. ---------- */
+const GR = require('./reset');
+const APP_CODE = 'GWM', APP_NAME = 'Green Warehouse Management';
+function licenceId() { let l = C.getSingle('licence', {}); if (!l.id) { l = { id: GR.newLicenceId(APP_CODE), at: new Date().toISOString() }; C.setSingle('licence', l); } return l.id; }
+licenceId();
+const owner = () => C.getSingle('reset_owner', {});
+const pending = () => C.getSingle('reset_requests', { list: [] }).list || [];
+const setPending = l => C.setSingle('reset_requests', { list: l.slice(-5) });
+// local only: the request must come from this computer itself, not from the LAN or the World Wide tunnel
+function isLocal(req) {
+  const a = String(req.socket.remoteAddress || '');
+  const loop = a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
+  const h = req.headers || {};
+  return loop && !h['cf-connecting-ip'] && !h['cf-ray'] && !h['x-forwarded-for'] && !h['x-real-ip'];
 }
-function recoveryKey() {
-  try { const t = fs.readFileSync(KEYFILE, 'utf8'), m = t.match(/[A-Z0-9]{5}(-[A-Z0-9]{5}){3}/); if (m) { if (/Shift\+Ctrl/.test(t)) fs.writeFileSync(KEYFILE, keyText(m[0])); return m[0]; } } catch (e) {}
-  return newRecoveryKey();
-}
-recoveryKey();
-// e-mail (SMTP) for the reset code
-const nodemailer = require('nodemailer');
-const smtpCfg = () => C.getSingle('smtp', {}) || {};
-const coEmail = () => String((C.getSingle('company', {}) || {}).email || '').trim();
-const maskMail = e => e.replace(/^(.)(.*)(.@.*)$/, (m, a, b, c) => a + '*'.repeat(Math.min(6, b.length)) + c);
-async function sendMail(to, subject, text) {
-  const c = smtpCfg();
-  if (!c.host || !c.user || !c.pass) throw new C.UserError('E-mail is not set up (Settings › Security › E-mail for password reset)');
-  const t = nodemailer.createTransport({ host: c.host, port: +c.port || 465, secure: (+c.port || 465) === 465, auth: { user: c.user, pass: c.pass }, connectionTimeout: 15000 });
-  await t.sendMail({ from: `"Green Warehouse" <${c.from || c.user}>`, to, subject, text });
-}
-const ECODE = { hash: null, exp: 0, sent: [], tries: 0 };
-app.get('/api/recover/email', (req, res) => { const e = coEmail(), c = smtpCfg(); res.json({ ready: !!(e && c.host && c.user && c.pass), to: e ? maskMail(e) : '' }); });
-app.post('/api/recover/email', async (req, res) => {
-  try {
-    const e = coEmail(); if (!e) return res.status(400).json({ error: 'No company e-mail is saved. Contact Green Digitize.' });
-    const now = Date.now(); ECODE.sent = ECODE.sent.filter(t => now - t < 3600e3);
-    if (ECODE.sent.length && now - ECODE.sent[ECODE.sent.length - 1] < 60e3) return res.status(429).json({ error: 'Wait one minute before sending again' });
-    if (ECODE.sent.length >= 5) return res.status(429).json({ error: 'Too many codes this hour. Try again later.' });
-    const code = String(crypto.randomInt(100000, 1000000));
-    await sendMail(e, 'Green Warehouse - password reset code', `Your password reset code is: ${code}\n\nIt works for 15 minutes, together with the Recovery Key of this PC.\nIf you did not ask for it, someone tried to reset a password; you can ignore this e-mail.\n\n${(C.getSingle('company', {}) || {}).company_name || ''}`);
-    Object.assign(ECODE, { hash: crypto.createHash('sha256').update(code).digest('hex'), exp: now + 15 * 60e3, tries: 0 }); ECODE.sent.push(now);
-    C.audit({ username: 'login-page' }, 'Password reset code e-mailed', 'User', '');
-    res.json({ ok: 1, to: maskMail(e) });
-  } catch (x) { res.status(x.status || 400).json({ error: 'E-mail could not be sent: ' + x.message }); }
-});
-// Machine ID + Installation Key: the key is an Ed25519 signature of the machine id made with Green Digitize's
-// private key (kept only by Green Digitize, never in this source). Only the public key is here, so the source being open does not help anyone.
-const GW_PUB = crypto.createPublicKey('-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA+nBaCWmusKO+0huVXYdukxPm0HOhe3MDt9QNgVI8wGA=\n-----END PUBLIC KEY-----\n');
-function machineId() {
-  const f = path.join(C.DATA, 'installation-id'); let iid;
-  try { iid = fs.readFileSync(f, 'utf8').trim(); } catch (e) {}
-  if (!iid) { iid = crypto.randomBytes(16).toString('hex'); fs.writeFileSync(f, iid); }
-  const h = crypto.createHash('sha256').update(iid + '|' + require('os').hostname().toUpperCase()).digest();
-  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  return 'GW-' + Array.from(h.subarray(0, 16), x => A[x % 32]).join('').match(/.{4}/g).join('-');
-}
-function installKeyOk(key) {
-  try { const sig = Buffer.from(String(key || '').replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/'), 'base64'); return sig.length === 64 && crypto.verify(null, Buffer.from('GW1|' + machineId()), GW_PUB, sig); } catch (e) { return false; }
-}
-app.get('/api/recover/machine', (req, res) => res.json({ machine_id: machineId() }));
-// owner's window: the code typed with Shift+Ctrl+Alt is checked here against a salted hash (the code itself is not in the source)
-const OPEN_SALT = '5dc520dbb73f2442aa7e2a98191346f3', OPEN_HASH = '37eb705c51705b8bc65f6b0ab7d0f2c612e089ae46e4758f5a5ce06f2d0fdb6a';
-const OTRY = {}, OTOK = {};
-app.post('/api/recover/open', (req, res) => {
-  const ip = req.ip, t = OTRY[ip] || { n: 0, t: 0 };
-  if (t.n >= 8 && Date.now() - t.t < 15 * 60e3) return res.json({ ok: 0 });
-  const seq = String((req.body || {}).seq || '').replace(/\D/g, '').slice(0, 12);
-  const h = crypto.scryptSync('GWOPEN|' + seq, OPEN_SALT, 32, { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
-  if (!crypto.timingSafeEqual(h, Buffer.from(OPEN_HASH, 'hex'))) { OTRY[ip] = { n: t.n + 1, t: Date.now() }; return res.json({ ok: 0 }); }
-  delete OTRY[ip];
-  const tok = crypto.randomBytes(16).toString('hex'); OTOK[tok] = Date.now() + 15 * 60e3;
-  res.json({ ok: 1, open: tok, key_file: KEYFILE });
-});
 const RTRY = {}, RTOK = {};
-app.post('/api/recover/verify', (req, res) => {
-  const ip = req.ip; const t = RTRY[ip] || { n: 0, t: 0 };
+const localOnly = (req, res) => { if (isLocal(req)) return true; res.status(403).json({ error: 'Forgot password works only on the computer where Green Warehouse is installed (open it there in the browser).' }); return false; };
+const MAIL_TO = ['greendigitize', 'gmail.com'].join('@');
+app.get('/api/reset/info', (req, res) => {
+  if (!localOnly(req, res)) return;
+  const co = C.getSingle('company'), o = owner();
+  res.json({ app: APP_NAME, machine_id: GR.machineId(), licence_id: licenceId(), to: MAIL_TO, subject: 'Password Reset of ' + APP_NAME, email: o.email || co.email || '', mobile: o.mobile || co.phone || '' });
+});
+app.post('/api/reset/request', (req, res) => {
+  if (!localOnly(req, res)) return;
+  const b = req.body || {}, email = String(b.email || '').trim(), mobile = String(b.mobile || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return res.status(400).json({ error: 'Enter a valid e-mail' });
+  if (!/^\+?[\d\s-]{7,20}$/.test(mobile)) return res.status(400).json({ error: 'Enter a valid mobile number' });
+  const o = owner();
+  const r = GR.makeRequest({ app: APP_CODE, name: APP_NAME, ver: require('./package.json').version, lic: licenceId(), email, mobile, regemail: o.email || '', regmobile: o.mobile || '' });
+  setPending(pending().concat([{ body: r.body, at: r.at }]));
+  C.audit({ username: 'login-page' }, 'Password reset code made', 'User', email);
+  res.json({ code: r.code });
+});
+app.post('/api/reset/check', (req, res) => {
+  if (!localOnly(req, res)) return;
+  const ip = req.ip, t = RTRY[ip] || { n: 0, t: 0 };
   if (t.n >= 5 && Date.now() - t.t < 15 * 60e3) return res.status(429).json({ error: 'Too many wrong keys. Try again after 15 minutes.' });
-  const raw = String((req.body || {}).key || '').trim();
-  const given = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const real = recoveryKey().replace(/-/g, '');
-  const keyOk = given.length === real.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(real));
-  let ok;
-  if ((req.body || {}).mode === 'email') {
-    // forgot password: the e-mailed code AND the recovery key are both needed
-    const code = String((req.body || {}).code || '').replace(/\D/g, '');
-    const codeOk = ECODE.hash && Date.now() < ECODE.exp && ECODE.tries < 5 && crypto.createHash('sha256').update(code).digest('hex') === ECODE.hash;
-    if (!codeOk) ECODE.tries++;
-    ok = codeOk && keyOk;
-    if (ok) ECODE.hash = null;
-    if (!ok) { RTRY[ip] = { n: t.n + 1, t: Date.now() }; return res.status(401).json({ error: `${!codeOk ? 'Wrong or expired e-mail code' : 'Wrong recovery key'} (${Math.max(0, 4 - t.n)} tries left)` }); }
-  } else {
-    const ot = String((req.body || {}).open || '');
-    if (!OTOK[ot] || OTOK[ot] < Date.now()) return res.status(401).json({ error: 'Window expired. Open it again.' });
-    ok = keyOk || installKeyOk(raw); // owner's window: this PC's Recovery Key (an Installation Key also still works)
-    if (!ok) { RTRY[ip] = { n: t.n + 1, t: Date.now() }; return res.status(401).json({ error: `Wrong key (${Math.max(0, 4 - t.n)} tries left)` }); }
-  }
+  let body;
+  try { body = GR.checkKey((req.body || {}).key, pending(), APP_CODE); }
+  catch (x) { RTRY[ip] = { n: t.n + 1, t: Date.now() }; return res.status(401).json({ error: x.message }); }
   delete RTRY[ip];
-  const tok = crypto.randomBytes(24).toString('hex'); RTOK[tok] = Date.now() + 10 * 60e3;
-  const users = C.db.prepare(`SELECT name, full_name, is_admin FROM ${C.tbl('User')} ORDER BY is_admin DESC, name`).all().map(r => ({ name: r.name, full_name: r.full_name, is_admin: r.is_admin }));
+  const tok = crypto.randomBytes(24).toString('hex'); RTOK[tok] = { exp: Date.now() + 10 * 60e3, body };
+  const users = C.db.prepare(`SELECT name, full_name FROM ${C.tbl('User')} WHERE is_admin=1 ORDER BY name`).all();
   res.json({ token: tok, users });
 });
-app.post('/api/recover/reset', (req, res) => {
-  const { token, username, new_password, confirm } = req.body || {};
-  if (!token || !RTOK[token] || RTOK[token] < Date.now()) return res.status(401).json({ error: 'Recovery session expired. Enter the key again.' });
+app.post('/api/reset/save', (req, res) => {
+  if (!localOnly(req, res)) return;
+  const { token, username, new_password, confirm } = req.body || {}, s = RTOK[token];
+  if (!s || s.exp < Date.now()) return res.status(401).json({ error: 'The reset window expired. Check the key again.' });
   if (!new_password || String(new_password).length < 4) return res.status(400).json({ error: 'New password too short (min 4)' });
   if (new_password !== confirm) return res.status(400).json({ error: 'New password and Confirm do not match' });
-  const u = String(username || 'admin');
-  if (!C.exists('User', u)) return res.status(404).json({ error: 'User not found' });
-  C.db.prepare(`UPDATE ${C.tbl('User')} SET password_hash=?, enabled=1 WHERE name=?`).run(C.hashPw(new_password), u);
-  C.db.prepare('DELETE FROM sessions WHERE username=?').run(u);
+  const u = C.db.prepare(`SELECT name FROM ${C.tbl('User')} WHERE name=? AND is_admin=1`).get(String(username || ''));
+  if (!u) return res.status(404).json({ error: 'Choose an admin user' });
+  C.db.prepare(`UPDATE ${C.tbl('User')} SET password_hash=?, enabled=1 WHERE name=?`).run(C.hashPw(new_password), u.name);
+  C.db.prepare('DELETE FROM sessions WHERE username=?').run(u.name);
+  setPending(pending().filter(r => r.body !== s.body)); // the key works only once
   delete RTOK[token];
-  C.audit({ username: 'recovery-key' }, 'Password reset with recovery key', 'User', u);
+  C.audit({ username: 'green-keygen' }, 'Password reset with Green Keygen key', 'User', u.name);
   res.json({ ok: 1 });
 });
-app.get('/api/settings/recovery', wrap(req => { adminOnly(req.user); return { key: recoveryKey(), file: KEYFILE, machine_id: machineId() }; }));
+// owner e-mail and mobile: the keygen compares them with the person who asks
+app.get('/api/settings/reset-owner', wrap(req => { adminOnly(req.user); const o = owner(); return { email: o.email || '', mobile: o.mobile || '', machine_id: GR.machineId(), licence_id: licenceId() }; }));
+app.put('/api/settings/reset-owner', wrap(req => {
+  adminOnly(req.user); const b = req.body || {}, email = String(b.email || '').trim(), mobile = String(b.mobile || '').trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new C.UserError('Enter a valid owner e-mail');
+  if (mobile && !/^\+?[\d\s-]{7,20}$/.test(mobile)) throw new C.UserError('Enter a valid owner mobile number');
+  C.setSingle('reset_owner', { email, mobile }); C.audit(req.user, 'Owner e-mail / mobile saved', 'Settings', 'reset'); register('Owner saved'); return { ok: 1 };
+}));
+// the old recovery-key file is not used any more
+try { fs.unlinkSync(path.join(C.DATA, 'recovery-key.txt')); } catch (e) {}
 /* ---------- module workspace: 6-month line graph + top 5 ---------- */
 app.get('/api/modstats/:mod', wrap(req => {
   const u = req.user, T = C.tbl, db = C.db, can = dt => C.doctypeOn(dt) && u.perms[dt] && u.perms[dt].read;
@@ -279,18 +240,10 @@ app.get('/api/recycle/:id', wrap(req => { adminOnly(req.user); const r = C.db.pr
 app.post('/api/recycle/:id/restore', wrap(req => C.recycleRestore(req.user, +req.params.id)));
 app.post('/api/recycle/:id/purge', wrap(req => {
   adminOnly(req.user);
-  if (!installKeyOk((req.body || {}).key)) throw new C.UserError('Installation key is not valid for this machine (' + machineId() + ')', 403);
+  const me = C.db.prepare(`SELECT password_hash FROM ${C.tbl('User')} WHERE name=?`).get(req.user.username);
+  if (!me || !C.checkPw(String((req.body || {}).password || ''), me.password_hash)) throw new C.UserError('Wrong password', 403);
   return C.recyclePurge(req.user, +req.params.id);
 }));
-app.get('/api/settings/smtp', wrap(req => { adminOnly(req.user); const c = smtpCfg(); return { host: c.host || 'smtp.gmail.com', port: c.port || 465, user: c.user || '', from: c.from || '', pass_set: !!c.pass, company_email: coEmail() }; }));
-app.post('/api/settings/smtp', wrap(req => {
-  adminOnly(req.user); const b = req.body || {}, c = smtpCfg();
-  C.setSingle('smtp', { host: String(b.host || '').trim(), port: +b.port || 465, user: String(b.user || '').trim(), from: String(b.from || '').trim(), pass: b.pass ? String(b.pass).replace(/\s+/g, '') : c.pass || '' });
-  C.audit(req.user, 'E-mail settings saved', 'Settings', 'smtp'); return { ok: 1 };
-}));
-app.post('/api/settings/smtp/test', wrap(async req => { adminOnly(req.user); const e = coEmail(); if (!e) throw new C.UserError('Save the company e-mail first (Settings › Company)'); await sendMail(e, 'Green Warehouse - test e-mail', 'E-mail works. Password reset codes will come to this address.'); return { ok: 1, to: e }; }));
-app.post('/api/settings/recovery/new', wrap(req => { adminOnly(req.user); const k = newRecoveryKey(); C.audit(req.user, 'New recovery key', 'Settings', 'recovery'); return { key: k, file: KEYFILE }; }));
-app.get('/api/settings/recovery/download', wrap((req, res) => { adminOnly(req.user); recoveryKey(); res.download(KEYFILE, 'GreenWarehouse-recovery-key.txt'); }));
 
 /* ---------- reset data (admin, automatic backup first) ---------- */
 app.post('/api/reset-data', wrap(async req => {
@@ -528,7 +481,26 @@ app.post('/api/templates/:dt/reset', wrap(async req => { adminOnly(req.user); aw
 
 /* ---------- settings ---------- */
 app.get('/api/settings/company', wrap(() => C.getSingle('company')));
-app.put('/api/settings/company', wrap(req => { adminOnly(req.user); const v = Object.assign(C.getSingle('company'), req.body); C.setSingle('company', v); return v; }));
+app.put('/api/settings/company', wrap(req => {
+  adminOnly(req.user); const v = Object.assign(C.getSingle('company'), req.body); needCompany(v);
+  if (v.date_format && !require('./datefmt').CHOICES.includes(v.date_format)) v.date_format = 'auto';
+  C.setSingle('company', v); register('Company saved'); return Object.assign({}, v, { date_pattern: require('./datefmt').pattern() });
+}));
+app.get('/api/settings/date-formats', wrap(() => { const D = require('./datefmt'); return { choices: D.CHOICES, pc: D.pcPattern(), sample: D.CHOICES.map(f => D.format('2026-03-25', f === 'auto' ? D.pcPattern() : f)) }; }));
+app.get('/api/settings/registration', wrap(req => { adminOnly(req.user); return C.getSingle('registration', {}); }));
+app.get('/api/countries', wrap(() => ({ list: Reg.LIST, guess: Reg.guess('') })));
+// Company Name, Country, E-mail and Mobile are required (password reset and support)
+function needCompany(v) {
+  for (const k of ['company_name', 'country', 'email', 'phone']) v[k] = String(v[k] || '').trim();
+  if (!v.company_name) throw new C.UserError('Enter the company name');
+  if (!v.country) throw new C.UserError('Select the country');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) throw new C.UserError('Enter a valid e-mail (name@example.com)');
+  if (String(v.phone).replace(/\D/g, '').length < 7) throw new C.UserError('Enter the mobile number with country code, e.g. +966 5x xxx xxxx');
+}
+// registration with Green Digitize (register.js): after the company is saved, at start and every 6 hours until it went through
+const Reg = require('./register');
+function register(reason) { Reg.send(reason, { licence_id: licenceId(), machine_id: GR.machineId(), demo: Demo.status().loaded }).catch(() => { }); }
+setTimeout(() => register('Start'), 30e3); setInterval(() => register('Retry'), 6 * 3600e3).unref();
 app.get('/api/settings/backup', wrap(req => {
   adminOnly(req.user);
   const s = Backup.settings();

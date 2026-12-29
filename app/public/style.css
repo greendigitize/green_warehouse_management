@@ -642,3 +642,48 @@ tr.fut td{color:var(--mu)}
 .tbl tr.grp:hover{background:rgba(22,163,74,.12)}
 
 .ehint{display:block;margin-top:5px;font-size:12px;color:#b45309}
+
+/* v2.7: two-column grid used by the reset window and Security settings */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+
+/* v2.7: Ribbon menu (Appearance › Menu › Ribbon) – module tabs on top, the pages of the selected module as buttons below */
+#rib{display:none}
+@media (min-width:901px){
+  html.ribbon #rib{display:block;position:fixed;top:58px;left:0;right:0;z-index:45;background:var(--sf,#fff);box-shadow:0 6px 18px rgba(92,116,145,.12)}
+  html.ribbon #side{display:none}
+  html.ribbon .body{padding-top:calc(58px + var(--ribh,124px) + 4px)}
+  html.ribbon .hb{display:none}
+}
+.rtabs{display:flex;gap:2px;padding:6px 14px 0;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid rgba(92,116,145,.14)}
+.rtabs::-webkit-scrollbar{display:none}
+.rtab{padding:7px 14px 8px;border-radius:8px 8px 0 0;font-size:13.5px;font-weight:600;color:var(--mu,#6b7280);white-space:nowrap;text-decoration:none;border-bottom:2px solid transparent}
+.rtab:hover{color:var(--tx,#111827);background:rgba(92,116,145,.07)}
+.rtab.on{color:var(--ac,#00B050);border-bottom-color:var(--ac,#00B050)}
+.rtab.cur:not(.on){color:var(--tx,#111827)}
+.rbar{display:flex;gap:4px;padding:6px 12px 7px;overflow-x:auto;scrollbar-width:thin;min-height:62px;align-items:stretch}
+.rbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:72px;max-width:110px;padding:5px 8px;border-radius:8px;text-decoration:none;color:var(--tx,#111827);border:1px solid transparent}
+.rbtn:hover{background:rgba(92,116,145,.08);border-color:rgba(92,116,145,.14)}
+.rbtn.on{background:color-mix(in srgb,var(--ac,#00B050) 12%,transparent);border-color:color-mix(in srgb,var(--ac,#00B050) 35%,transparent)}
+.rbi{display:flex;width:24px;height:24px}.rbi svg{width:24px;height:24px}
+.rbl{font-size:11.5px;line-height:1.2;text-align:center;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+html.dark #rib{background:var(--sf)}
+
+/* v2.7: 3D tilt of cards on mouse hover (Appearance › 3D tilt of cards). Random left / right, never more than twice the same side.
+   Only "transform" and the shadow move, so text stays sharp. The effect follows a CSS card by Smit-Prajapati (Uiverse.io, MIT). */
+html.tilt3d :is(.kpi,.sc,.pc,.tbpanel,.hgrid .panel,#fin .panel,#recent,.chartp,.top5,.lchart,.app-ic){transition:transform .3s ease-in-out,box-shadow .3s ease-in-out}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  html.tilt3d .tilt-on{transform:perspective(1000px) rotate3d(.5,var(--side,1),0,var(--turn,24deg)) !important;box-shadow:0 14px 26px rgba(0,0,0,.20) !important;position:relative;z-index:2}
+}
+/* v2.7.2: Fluent duotone icons are filled shapes, give them a little more room */
+.sci svg{width:25px;height:25px}
+.kwell svg{width:30px;height:30px}
+.rbi{width:28px;height:28px}.rbi svg{width:28px;height:28px}
+
+/* v2.8: the password reset window is wide (two columns), scrolls inside the screen and keeps its buttons visible */
+#recm{overflow-y:auto;place-items:start center;padding:24px 16px}
+#recm .fgcard{width:min(860px,96vw);max-width:none;margin:auto}
+.fgcols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.fgfoot{display:flex;gap:8px;position:sticky;bottom:-24px;padding:12px 0 4px;background:inherit;z-index:2}
+#fgcode{height:96px}
+@media (max-width:760px){.fgcols{grid-template-columns:1fr}}

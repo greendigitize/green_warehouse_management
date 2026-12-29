@@ -1177,19 +1177,40 @@ function recyclePurge(user, id) {
 }
 
 /* ---------------- seed ---------------- */
+// default unit profiles (1 base unit = factor); 1 US gallon = 3.785 Liter
+const PROFILES = [['Weight', 'kg', 'Weight / Mass (base kg)', [...Array.from({ length: 19 }, (x, i) => [`${i + 2}Kg`, i + 2]), ['25Kg', 25], ['50Kg', 50], ['Ton', 1000], ['Pallet 1.375T', 1375], ['Pallet 1.5T', 1500]]],
+  ['Length', 'Meter', 'Length (base Meter)', [['Roll 50m', 50], ['Roll 100m', 100], ['Bale 500m', 500]]],
+  ['Volume', 'Liter', 'Volume (base Liter; 1 Gallon = 3.785 Liter)', [['Gallon', 3.785], ['5Gallon', 18.925], ['10Gallon', 37.85], ['15Gallon', 56.775], ['20Gallon', 75.7], ['Can 5L', 5], ['Can 20L', 20], ['Drum 200L', 200]]],
+  ['Count', 'Nos', 'Pieces (base Nos)', [['Dozen', 12], ['Carton 24', 24]]]];
+// v2.6.7: add the new default units to an existing Weight / Volume profile (nothing is removed or changed)
+function topUpProfiles() {
+  if (getSingle('profiles_topup', { v: 0 }).v >= 2) return;
+  for (const [n, b, d, rows] of PROFILES) {
+    const p = db.prepare(`SELECT name, base_uom FROM ${tbl('Unit Profile')} WHERE name=?`).get(n);
+    if (!p || String(p.base_uom).toLowerCase() !== b.toLowerCase()) continue;
+    const have = db.prepare(`SELECT uom, factor FROM ${tbl('Unit Profile Row')} WHERE parent=?`).all(n);
+    let idx = db.prepare(`SELECT COALESCE(MAX(idx),0) m FROM ${tbl('Unit Profile Row')} WHERE parent=?`).get(n).m;
+    for (const [uom, factor] of rows) {
+      if (have.some(h => String(h.uom).toLowerCase() === uom.toLowerCase() || Math.abs(+h.factor - factor) < 1e-9)) continue;
+      if (!exists('UoM', uom)) db.prepare(`INSERT INTO ${tbl('UoM')}(name,docstatus,owner,created,modified,uom_name) VALUES(?,0,'system',?,?,?)`).run(uom, now(), now(), uom);
+      db.prepare(`INSERT INTO ${tbl('Unit Profile Row')}(parent,parenttype,parentfield,idx,uom,factor) VALUES(?,'Unit Profile','units',?,?,?)`).run(n, ++idx, uom, factor);
+    }
+    // keep the list in size order
+    db.prepare(`SELECT id FROM ${tbl('Unit Profile Row')} WHERE parent=? ORDER BY factor, idx`).all(n).forEach((r, i) => db.prepare(`UPDATE ${tbl('Unit Profile Row')} SET idx=? WHERE id=?`).run(i + 1, r.id));
+  }
+  setSingle('profiles_topup', { v: 2 });
+}
 function seedProfiles() {
+  try { topUpProfiles(); } catch (e) { console.error('profiles top-up', e.message); }
   if (getSingle('profiles_seeded', { v: 0 }).v) return;
   const sys = { username: 'system', is_admin: 1, warehouses: [], drivers: [], perms: new Proxy({}, { get: () => ({ read: 1, create: 1, write: 1, submit: 1, cancel: 1, delete: 1 }) }) };
-  const P = [['Weight', 'kg', 'Weight / Mass (base kg)', [['2Kg', 2], ['3Kg', 3], ['4Kg', 4], ['5Kg', 5], ['10Kg', 10], ['20Kg', 20], ['25Kg', 25], ['50Kg', 50], ['Ton', 1000], ['Pallet1.375', 1375], ['Pallet1.5', 1500]]],
-    ['Length', 'Meter', 'Length (base Meter)', [['Roll 50m', 50], ['Roll 100m', 100], ['Bale 500m', 500]]],
-    ['Volume', 'Liter', 'Volume (base Liter)', [['Can 5L', 5], ['Can 20L', 20], ['Drum 200L', 200]]],
-    ['Count', 'Nos', 'Pieces (base Nos)', [['Dozen', 12], ['Carton 24', 24]]]];
+  const P = PROFILES;
   const was = DEMO_WRITE; DEMO_WRITE = true;
   try {
     for (const [n, b, d, rows] of P) {
       if (exists('Unit Profile', n)) continue;
       if (!exists('UoM', b)) db.prepare(`INSERT INTO ${tbl('UoM')}(name,docstatus,owner,created,modified,uom_name) VALUES(?,0,'system',?,?,?)`).run(b, now(), now(), b);
-      try { save(sys, 'Unit Profile', { profile_name: n, base_uom: b, description: d, units: rows.map(([uom, factor]) => ({ uom, factor })) }); } catch (e) { console.error('profile', n, e.message); }
+      try { save(sys, 'Unit Profile', { profile_name: n, base_uom: b, description: d, units: rows.slice().sort((a, b) => a[1] - b[1]).map(([uom, factor]) => ({ uom, factor })) }); } catch (e) { console.error('profile', n, e.message); }
     }
   } finally { DEMO_WRITE = was; }
   setSingle('profiles_seeded', { v: 1 });
