@@ -42,7 +42,7 @@ It installs with **one click on Windows, Linux or macOS**, keeps your data in on
 - Soft neumorphic theme on every screen: raised cards and buttons, pressed-in fields, soft shadows
 - Calibri font by default (screen and print)
 - Odoo-style main menu: opens when the app starts, and with the apps button; every app as a big three-colour icon, the same icons in the left panel
-- Appearance per user (user menu › Appearance): Light, Dark or Auto (system) theme, top bar colour and selected menu colour (default green #00B050)
+- Appearance per user (user menu › Appearance): Light, Dark or Auto (system) theme, menu as Left panel or Ribbon (top), 3D tilt of cards on mouse hover on/off, top bar colour and selected menu colour (default green #00B050)
 - Ctrl + K opens a quick search for any list, form or report
 - Clean addresses like `localhost:8090/green/inventory/item` and `/green/receiving/purchase-receipt/PR-26-00001` (bookmark or share any page)
 - Every module page: 6-month line graph with the Top 5 beside it (items, vendors, products, customers, vehicles), then its documents
@@ -141,7 +141,7 @@ It installs with **one click on Windows, Linux or macOS**, keeps your data in on
 - Trial Balance as a chart of accounts: groups 1 Assets, 2 Liabilities, 3 Equity, 4 Income, 5 Expenses with account codes (1001 Cash, 5001 …), groups expand / collapse, opening, period and closing columns for any dates (this week, month, year or custom)
 - Other users (e.g. Store Keeper) send an Edit Request with a reason; the manager gets a 🔔 notification and approves or rejects it. Stock does not change until approved
 - Only the admin deletes, and deleted records go to the Recycle Bin, from where they can be restored
-- Removing a record for good needs the Installation Key of that machine from Green Digitize
+- Removing a record for good asks for the admin's password
 
 **Security**
 - Users, Roles and per-document permissions: Read, Create, Edit, Submit/Approve, Cancel, Delete
@@ -150,7 +150,7 @@ It installs with **one click on Windows, Linux or macOS**, keeps your data in on
 - "Only own records" option, for example for drivers
 - Restrict users to selected warehouses
 - Audit log of every create, update, approve, cancel and delete
-- Forgot password? on the login page: enter this PC's Recovery Key (`data\recovery-key.txt`, only the admin sees it in Settings › Security), choose the user and set a new password. Last option: Green Digitize support
+- Forgot password? on the login page of the computer where it is installed (not from LAN / World Wide): it makes a request code with the Machine ID and Licence ID; e-mail it to Green Digitize, who sends back a one-time key (valid 7 days, only for that computer) that opens the new password window for an admin user
 - On password change, choose to log out other devices, yourself, or all users
 - Reset Data (transactions only, or everything) with an automatic backup first
 

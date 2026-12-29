@@ -164,7 +164,7 @@ function askBox(msg, o) {
     const m = document.createElement('div'); m.className = 'modal askm';
     const lines = String(msg).split('\n');
     m.innerHTML = `<div class="card askc"><h3>${esc(o.title || lines[0])}</h3>${(o.title ? lines : lines.slice(1)).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}
-      ${o.input ? `<textarea class="inp" id="askin" rows="${o.rows || 2}" placeholder="${esc(o.placeholder || '')}"></textarea>` : ''}
+      ${o.input ? (o.pw ? `<input class="inp" type="password" id="askin" autocomplete="current-password" placeholder="${esc(o.placeholder || '')}">` : `<textarea class="inp" id="askin" rows="${o.rows || 2}" placeholder="${esc(o.placeholder || '')}"></textarea>`) : ''}
       <div class="askf"><button class="btn" id="askno">${esc(o.no || 'Cancel')}</button><button class="btn ${o.danger ? 'd' : 'p'}" id="askok">${esc(o.ok || 'OK')}</button></div></div>`;
     document.body.appendChild(m);
     const inp = m.querySelector('#askin'); (inp || m.querySelector('#askok')).focus();
@@ -255,7 +255,7 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60e3)
 // module levels: Receiving / Delivery / Fleet move together; Manufacturing needs all of them; Inventory is the base
 function modCascade(g) { g('inventory').checked = true; } // Receiving, Delivery, Fleet, Manufacturing: each independent
 /* ---------------- shell: topbar + left sidebar (ERPNext style) + workpage ---------------- */
-const SETTINGS_LINKS = () => (ME.user.is_admin ? [['company', 'Company'], ['modules', 'Modules On / Off'], ['users', 'Users & Roles'], ['templates', 'Print Templates (Excel)'], ['backup', 'Backup'], ['demo', 'Demo Data'], ['security', 'Security & Recovery Key'], ['reset', 'Reset Data'], ['recycle', 'Recycle Bin'], ['audit', 'Audit Log']] : []).concat(ME.user.network ? [['network', 'Network: LAN + World Wide']] : []).concat(ME.user.is_admin ? [['updates', 'Updates']] : []).concat([['password', 'My Password']]);
+const SETTINGS_LINKS = () => (ME.user.is_admin ? [['company', 'Company'], ['modules', 'Modules On / Off'], ['users', 'Users & Roles'], ['templates', 'Print Templates (Excel)'], ['backup', 'Backup'], ['demo', 'Demo Data'], ['security', 'Security & Password Reset'], ['reset', 'Reset Data'], ['recycle', 'Recycle Bin'], ['audit', 'Audit Log']] : []).concat(ME.user.network ? [['network', 'Network: LAN + World Wide']] : []).concat(ME.user.is_admin ? [['updates', 'Updates']] : []).concat([['password', 'My Password']]);
 let OPEN = null, CUR = null; // expanded head, active route key
 function sideLinks(m) {
   if (m.k === 'Settings') return SETTINGS_LINKS().map(([k, l]) => ({ h: '#/settings/' + k, l, key: 'settings/' + k }));
@@ -273,6 +273,7 @@ function ensureShell() {
    <div class="aw" id="awbox"><input id="aw" placeholder="Search or type a command…" autocomplete="off"><div class="dd" id="awd"></div></div>
    <div class="me" id="me"><div class="av">${esc((u.full_name || u.username)[0].toUpperCase())}</div><span class="nm">${esc(u.full_name)}</span>
    <div class="menu" id="menu"><a href="#" id="appear">🎨 Appearance</a><a href="#/settings/password">Change Password</a>${u.network ? '<a href="#/settings/network">LAN / World Wide</a>' : ''}<a href="#" id="logout">Logout</a></div></div></header>
+   <nav id="rib" aria-label="Menu"></nav>
    <div class="body"><aside id="side"></aside><div class="scrim" id="scrim"></div><main id="page"></main></div>`;
   $('#me').onclick = e => { e.stopPropagation(); $('#menu').classList.toggle('open'); };
   document.addEventListener('click', () => { const m = $('#menu'); if (m) m.classList.remove('open'); });
@@ -336,9 +337,45 @@ function drawSide() {
     side.dataset.built = 1;
   }
   const act = modOfKey(CUR);
+  drawRibbon(act);
   $$('.grp', side).forEach(g => g.classList.toggle('open', g.dataset.grp === OPEN));
   $$('.head', side).forEach(h => h.classList.toggle('on', h.dataset.key === 'home' ? CUR === 'home' : h.dataset.head === act));
   $$('.kids a', side).forEach(a => a.classList.toggle('on', a.dataset.key === CUR));
+}
+// 3D tilt of cards on hover (Appearance): random side, never more than twice the same; wide cards turn less.
+// The card leaves the tilt only when the mouse leaves the place where the card was flat, so it never flickers.
+(function () {
+  const SEL = '.kpi,.sc,.pc,.tbpanel,#fin>.panel,.chartp,.top5';
+  let last = 1, same = 0, act = null, box = null; const until = new WeakMap();
+  const side = () => { let n = Math.random() < .5 ? -1 : 1; if (n === last) { if (++same > 2) { n = -n; same = 1; } } else same = 1; last = n; return n; };
+  const can = () => document.documentElement.classList.contains('tilt3d') && !(window.matchMedia && matchMedia('(hover: none), (prefers-reduced-motion: reduce)').matches);
+  const off = () => { if (!act) return; act.classList.remove('tilt-on'); until.set(act, performance.now() + 300); act = null; };
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest && e.target.closest(SEL);
+    if (!el || el === act || !can()) return;
+    off(); box = el.getBoundingClientRect();
+    if (performance.now() >= (until.get(el) || 0)) {
+      el.style.setProperty('--side', side());
+      el.style.setProperty('--turn', Math.min(24, Math.asin(Math.min(1, 56 / Math.max(1, el.offsetWidth / 2))) * 180 / Math.PI).toFixed(1) + 'deg');
+    }
+    el.classList.add('tilt-on'); act = el;
+  });
+  document.addEventListener('mousemove', e => { if (act && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom || !act.isConnected)) off(); }, { passive: true });
+  document.addEventListener('mouseleave', off); addEventListener('scroll', off, true); addEventListener('blur', off);
+})();
+// ribbon menu (Appearance › Menu › Ribbon): module tabs on top, the selected module's pages as buttons below
+let RIBTAB = null;
+function drawRibbon(act) {
+  const r = $('#rib'); if (!r) return;
+  if (!document.documentElement.classList.contains('ribbon')) { r.innerHTML = ''; return; }
+  const mods = MODS.filter(modVisible);
+  const tab = RIBTAB || act || (CUR === 'home' ? 'home' : (mods[0] || {}).k);
+  const linkIc = l => { const d = (l.key || '').startsWith('list/') ? l.key.slice(5) : ''; return d ? ic((DTI[d] || ['doc'])[0], (DTI[d] || [0, '#374151'])[1]) : (l.key || '').startsWith('report/') ? ic('chart', '#2563eb') : ic('gear', '#6b7280'); };
+  const m = mods.find(x => x.k === tab);
+  r.innerHTML = `<div class="rtabs"><a class="rtab${tab === 'home' ? ' on' : ''}" href="#/" data-rt="home">Overview</a>${mods.map(x => `<a class="rtab${x.k === tab ? ' on' : ''}${x.k === act ? ' cur' : ''}" href="#/m/${x.k}" data-rt="${x.k}">${esc(x.l)}</a>`).join('')}</div>
+    <div class="rbar">${m ? sideLinks(m).filter(l => !l.sep).map(l => `<a class="rbtn${l.key === CUR ? ' on' : ''}" href="${l.h}" title="${esc(l.l)}"><span class="rbi">${linkIc(l)}</span><span class="rbl">${esc(l.l)}</span></a>`).join('') : `<a class="rbtn on" href="#/"><span class="rbi">${appIc('Home')}</span><span class="rbl">Overview</span></a>`}</div>`;
+  $$('.rtab', r).forEach(t => t.onclick = () => { RIBTAB = null; });
+  requestAnimationFrame(() => { if (r.offsetHeight) document.documentElement.style.setProperty('--ribh', r.offsetHeight + 'px'); });
 }
 function hashKey() {
   const p = curRoute().replace(/^#\/?/, '').split('?')[0].split('/').map(decodeURIComponent);
@@ -402,7 +439,6 @@ function renderLogin() {
   <button class="btn p" style="width:100%;justify-content:center;padding:10px">Login</button>
   <p style="text-align:center;margin:12px 0 0"><a href="#" id="fgpw" style="font-size:13px">Forgot password?</a></p></form></div>`;
   $('#fgpw').onclick = e => { e.preventDefault(); openForgot(); };
-  bindRecovery();
   $('#lf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
     try { await api('POST', '/api/login', { username: f.get('username'), password: f.get('password') }); await boot(); } catch (x) { err(x); }
@@ -410,7 +446,7 @@ function renderLogin() {
 }
 
 /* ---------------- appearance: top bar colour, theme light / dark / auto, selected head colour (per user) ---------------- */
-const UI_DEF = { topbar: '', theme: 'light', accent: '#00B050' };
+const UI_DEF = { topbar: '', theme: 'light', accent: '#00B050', layout: 'left', tilt: 1 };
 const darkMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 function hexLum(h) { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return 1; const n = parseInt(m[1], 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
 function shade(h, p) { const n = parseInt(h.slice(1), 16); const f = v => Math.max(0, Math.min(255, Math.round(v * (1 + p)))); return '#' + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join(''); }
@@ -420,6 +456,9 @@ function applyUI(p) {
   document.documentElement.classList.toggle('dark', !!dark);
   const st = document.documentElement.style;
   st.setProperty('--ac', p.accent || UI_DEF.accent); st.setProperty('--acd', shade(p.accent || UI_DEF.accent, -.15));
+  document.documentElement.classList.toggle('ribbon', p.layout === 'ribbon');
+  document.documentElement.classList.toggle('tilt3d', p.tilt !== 0 && p.tilt !== false);
+  if ($('#rib')) drawSide();
   if (p.topbar) { st.setProperty('--topbar', p.topbar); st.setProperty('--topfg', hexLum(p.topbar) > .45 ? '#12243a' : '#ffffff'); document.documentElement.classList.add('tb-color'); }
   else { st.removeProperty('--topbar'); st.removeProperty('--topfg'); document.documentElement.classList.remove('tb-color'); }
 }
@@ -431,13 +470,17 @@ function openAppearance() {
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'apm';
   m.innerHTML = `<div class="card apcard"><h3>Appearance</h3><p class="muted">Only for your login. Saved on the server, so it follows you to every device.</p>
     <div class="aprow"><b>Theme</b><div class="seg">${['light', 'dark', 'auto'].map(t => `<button data-theme="${t}" class="${p.theme === t ? 'on' : ''}">${{ light: '☀ Light', dark: '🌙 Dark', auto: '🖥 Auto (system)' }[t]}</button>`).join('')}</div></div>
+    <div class="aprow"><b>Menu</b><div class="seg">${[['left', '▤ Left panel'], ['ribbon', '▭ Ribbon (top)']].map(([v, l]) => `<button data-layout="${v}" class="${p.layout === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="aprow"><b>3D tilt of cards</b><div class="seg">${[[1, 'On'], [0, 'Off']].map(([v, l]) => `<button data-tilt="${v}" class="${(p.tilt ? 1 : 0) === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <div class="aprow"><b>Top bar colour</b><div class="sws">${sw('topbar', ['', '#00B050', '#0f7a39', '#2787df', '#1e3a5f', '#6d28d9', '#ef8412', '#d7353d', '#12243a'])}<label class="swp">Custom <input type="color" data-pick="topbar" value="${p.topbar || '#00B050'}"></label></div></div>
     <div class="aprow"><b>Selected menu colour</b><div class="sws">${sw('accent', ['#00B050', '#0f7a39', '#16a9a5', '#2787df', '#6d28d9', '#ef8412', '#d7353d', '#12243a'])}<label class="swp">Custom <input type="color" data-pick="accent" value="${p.accent}"></label></div></div>
     <div class="apfoot"><button class="btn" id="ap-reset">Reset to default</button><span style="flex:1"></span><button class="btn" id="ap-x">Cancel</button><button class="btn p" id="ap-save">Save</button></div></div>`;
   document.body.appendChild(m);
   const keep = Object.assign({}, ME.ui || {});
-  const redraw = () => { applyUI(p); $$('#apm [data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === p.theme)); $$('#apm .swc').forEach(b => b.classList.toggle('on', (p[b.dataset.k] || '') === b.dataset.c)); };
+  const redraw = () => { applyUI(p); $$('#apm [data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === p.theme)); $$('#apm [data-layout]').forEach(b => b.classList.toggle('on', b.dataset.layout === p.layout)); $$('#apm [data-tilt]').forEach(b => b.classList.toggle('on', +b.dataset.tilt === (p.tilt ? 1 : 0))); $$('#apm .swc').forEach(b => b.classList.toggle('on', (p[b.dataset.k] || '') === b.dataset.c)); };
   $$('#apm [data-theme]').forEach(b => b.onclick = () => { p.theme = b.dataset.theme; redraw(); });
+  $$('#apm [data-layout]').forEach(b => b.onclick = () => { p.layout = b.dataset.layout; redraw(); });
+  $$('#apm [data-tilt]').forEach(b => b.onclick = () => { p.tilt = +b.dataset.tilt; redraw(); });
   $$('#apm .swc').forEach(b => b.onclick = () => { p[b.dataset.k] = b.dataset.c; redraw(); });
   $$('#apm [data-pick]').forEach(i => i.oninput = () => { p[i.dataset.pick] = i.value; redraw(); });
   $('#ap-reset').onclick = () => { Object.assign(p, UI_DEF); redraw(); };
@@ -448,88 +491,56 @@ function openAppearance() {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, EMAIL_HINT = 'Enter a valid e-mail (name@example.com).';
-/* ---------------- support window (Installation Key) ---------------- */
-let RECBUF = '', RECBOUND = false, RECOPEN = '', RECFILE = '';
-function bindRecovery() {
-  if (RECBOUND) return; RECBOUND = true;
-  document.addEventListener('keydown', e => {
-    if (ME || !$('#lf')) return;
-    if (!(e.ctrlKey && e.altKey && e.shiftKey)) { RECBUF = ''; return; }
-    const d = (e.code || '').replace(/^(Digit|Numpad)/, '');
-    if (/^\d$/.test(d)) { e.preventDefault(); RECBUF = (RECBUF + d).slice(-12); }
-  });
-  document.addEventListener('keyup', async e => {
-    if (ME || !$('#lf') || !RECBUF || !['Shift', 'Control', 'Alt'].includes(e.key)) return;
-    const seq = RECBUF; RECBUF = '';
-    try { const r = await api('POST', '/api/recover/open', { seq }); if (r.ok) { RECOPEN = r.open; RECFILE = r.key_file; openRecovery(); } } catch (x) {}
-  });
-}
-// forgot password: code to the company e-mail + Recovery Key of this PC → new password
+/* ---------------- forgot password: Green Keygen (only on the computer where the software runs) ---------------- */
 function openForgot() {
   if ($('#recm')) return;
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'recm';
-  m.innerHTML = `<form class="lcard" id="fgf" style="max-width:420px" autocomplete="off"><h1 style="font-size:19px;margin-top:0">🔑 Reset Password</h1>
-    <div id="fs1"><p style="color:var(--mu);font-size:13.5px">Enter the <b>Recovery Key</b>. The admin keeps it (Settings › Security & Recovery Key); it is also saved on the server computer in:</p>
-    <div class="fld"><div class="mid"><code id="fgfile" style="font-size:12.5px;word-break:break-all">…</code></div></div>
-    <div class="fld"><label>Recovery Key</label><input class="inp" id="fgkey" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="font-family:monospace;letter-spacing:1px"></div>
-    <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Verify</button><button type="button" class="btn fgx">Cancel</button></div>
-    <p style="color:var(--mu);font-size:12px;margin:14px 0 0">Key lost? As a last option write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a>.</p></div>
-    <div id="fs2" style="display:none"><div class="fld"><label>User</label><select class="inp" id="ruser"></select></div>
-    <div class="fld"><label>New Password</label><input class="inp" type="password" id="rnew" autocomplete="new-password"></div>
-    <div class="fld"><label>Confirm Password</label><input class="inp" type="password" id="rcon" autocomplete="new-password"></div>
-    <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Save New Password</button><button type="button" class="btn fgx">Cancel</button></div></div></form>`;
+  m.innerHTML = `<form class="lcard" id="fgf" style="max-width:460px" autocomplete="off"><h1 style="font-size:19px;margin-top:0">🔑 Reset Password</h1>
+    <div id="fs0"><p class="muted" id="fgmsg">Loading…</p></div>
+    <div id="fs1" style="display:none">
+      <div class="grid2"><div class="fld"><label>Machine ID</label><div class="mid"><code id="fgmid">…</code></div></div><div class="fld"><label>Licence ID</label><div class="mid"><code id="fglic">…</code></div></div></div>
+      <div class="fld"><label>Your e-mail</label><input class="inp" id="fgem" type="email" placeholder="name@example.com"></div>
+      <div class="fld"><label>Your mobile</label><input class="inp" id="fgmo" inputmode="tel" placeholder="+966 5x xxx xxxx"></div>
+      <p><button type="button" class="btn p" id="fgmake" style="width:100%;justify-content:center">Make code</button></p>
+      <div id="fgreq" style="display:none"><div class="fld"><label>Request code – send it to <b id="fgto"></b></label><textarea class="inp" id="fgcode" rows="3" readonly style="font-family:monospace;font-size:12px;word-break:break-all"></textarea></div>
+        <p style="display:flex;gap:8px"><button type="button" class="btn" id="fgcopy">⧉ Copy</button><a class="btn" id="fgmail">✉ Open e-mail</a></p>
+        <p class="muted" style="font-size:12.5px" id="fgsub"></p></div>
+      <div class="fld"><label>Key from Green Digitize (GKEY1…)</label><textarea class="inp" id="fgkey" rows="2" placeholder="Paste the key here" style="font-family:monospace;font-size:12px;word-break:break-all"></textarea></div>
+      <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Check key</button><button type="button" class="btn fgx">Cancel</button></div></div>
+    <div id="fs2" style="display:none"><div class="fld"><label>Admin user</label><select class="inp" id="ruser"></select></div>
+      <div class="fld"><label>New Password</label><input class="inp" type="password" id="rnew" autocomplete="new-password"></div>
+      <div class="fld"><label>Confirm Password</label><input class="inp" type="password" id="rcon" autocomplete="new-password"></div>
+      <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Save New Password</button><button type="button" class="btn fgx">Cancel</button></div></div>
+    <p class="muted fgx0" style="text-align:right;margin:10px 0 0"><button type="button" class="btn sm fgx" id="fgclose" style="display:none">Close</button></p></form>`;
   document.body.appendChild(m);
-  let tok = null, timer = 0;
-  const close = () => { clearInterval(timer); m.remove(); };
+  let tok = null, info = null;
+  const close = () => m.remove();
   $$('.fgx', m).forEach(b => b.onclick = close); m.onclick = e => { if (e.target === m) close(); };
-  api('GET', '/api/recover/info').then(r => { $('#fgfile').textContent = r.key_file; }).catch(() => {});
-  setTimeout(() => $('#fgkey') && $('#fgkey').focus(), 50);
+  api('GET', '/api/reset/info').then(r => {
+    info = r; $('#fs0').style.display = 'none'; $('#fs1').style.display = '';
+    $('#fgmid').textContent = r.machine_id; $('#fglic').textContent = r.licence_id; $('#fgto').textContent = r.to;
+    $('#fgsub').innerHTML = `Subject: <b>${esc(r.subject)}</b>. Green Digitize sends back a key; paste it below.`;
+    $('#fgem').focus();
+  }).catch(x => { $('#fgmsg').innerHTML = esc(x.message || 'Not available'); $('#fgclose').style.display = ''; });
+  $('#fgmake').onclick = async () => {
+    try {
+      const r = await api('POST', '/api/reset/request', { email: $('#fgem').value, mobile: $('#fgmo').value });
+      $('#fgcode').value = r.code; $('#fgreq').style.display = '';
+      $('#fgmail').href = `mailto:${info.to}?subject=${encodeURIComponent(info.subject)}&body=${encodeURIComponent('Request code:\n' + r.code + '\n\nE-mail: ' + $('#fgem').value + '\nMobile: ' + $('#fgmo').value)}`;
+      toast('Code made. Copy it and e-mail it to Green Digitize.', 'ok');
+    } catch (x) { err(x); }
+  };
+  $('#fgcopy').onclick = () => { const t = $('#fgcode'); t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.resolve(document.execCommand('copy'))).then(() => toast('Code copied', 'ok')); };
   $('#fgf').onsubmit = async e => {
     e.preventDefault();
     try {
       if (!tok) {
-        const r = await api('POST', '/api/recover/verify', { mode: 'forgot', key: $('#fgkey').value });
-        tok = r.token; $('#ruser').innerHTML = r.users.map(u => `<option value="${esc(u.name)}">${esc(u.name)} · ${esc(u.full_name || '')}${u.is_admin ? ' (admin)' : ''}</option>`).join('');
+        const r = await api('POST', '/api/reset/check', { key: $('#fgkey').value });
+        tok = r.token; $('#ruser').innerHTML = r.users.map(u => `<option value="${esc(u.name)}">${esc(u.name)}${u.full_name ? ' · ' + esc(u.full_name) : ''}</option>`).join('');
         $('#fs1').style.display = 'none'; $('#fs2').style.display = ''; $('#rnew').focus();
       } else {
-        await api('POST', '/api/recover/reset', { token: tok, username: $('#ruser').value, new_password: $('#rnew').value, confirm: $('#rcon').value });
+        await api('POST', '/api/reset/save', { token: tok, username: $('#ruser').value, new_password: $('#rnew').value, confirm: $('#rcon').value });
         toast('Password changed. Login with the new password.', 'ok'); close();
-      }
-    } catch (x) { err(x); }
-  };
-}
-function openRecovery() {
-  if ($('#recm')) return;
-  const m = document.createElement('div'); m.className = 'modal'; m.id = 'recm';
-  m.innerHTML = `<form class="lcard" id="recf" style="max-width:400px" autocomplete="off"><h1 style="font-size:19px;margin-top:0">🔐 Password Recovery</h1>
-    <p>Open the file <b>recovery-key.txt</b> on the server computer and enter the key from it:</p>
-    <div id="rs1"><div class="fld"><label>Recovery Key file on this server</label><div class="mid"><code id="rmid" style="font-size:12.5px;word-break:break-all">…</code><button type="button" class="btn sm" id="rmcp">Copy</button></div></div>
-    <div class="fld"><label>Recovery Key</label><input class="inp" id="rkey" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="font-family:monospace;letter-spacing:1px"></div>
-    <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Verify Key</button><button type="button" class="btn" id="rcx">Cancel</button></div></div>
-    <div id="rs2" style="display:none"><div class="fld"><label>User</label><select class="inp" id="ruser"></select></div>
-    <div class="fld"><label>New Password</label><input class="inp" type="password" id="rnew" autocomplete="new-password"></div>
-    <div class="fld"><label>Confirm Password</label><input class="inp" type="password" id="rcon" autocomplete="new-password"></div>
-    <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Reset Password</button><button type="button" class="btn" id="rcx2">Cancel</button></div></div></form>`;
-  document.body.appendChild(m);
-  let tok = null;
-  const close = () => m.remove();
-  $('#rcx').onclick = close; $('#rcx2').onclick = close;
-  m.onclick = e => { if (e.target === m) close(); };
-  $('#rkey').focus();
-  $('#rmid').textContent = RECFILE;
-  $('#rmcp').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('#rmid').textContent); toast('Path copied', 'ok'); };
-  $('#rkey').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#recf').requestSubmit(); } };
-  $('#recf').onsubmit = async e => {
-    e.preventDefault();
-    try {
-      if (!tok) {
-        const r = await api('POST', '/api/recover/verify', { key: $('#rkey').value, open: RECOPEN });
-        tok = r.token; $('#ruser').innerHTML = r.users.map(u => `<option value="${esc(u.name)}">${esc(u.name)} · ${esc(u.full_name || '')}${u.is_admin ? ' (admin)' : ''}</option>`).join('');
-        $('#rs1').style.display = 'none'; $('#rs2').style.display = ''; $('#rnew').focus(); toast('Key accepted', 'ok');
-      } else {
-        await api('POST', '/api/recover/reset', { token: tok, username: $('#ruser').value, new_password: $('#rnew').value, confirm: $('#rcon').value });
-        toast('Password reset. Login with the new password.', 'ok'); close();
-        const u = $('#lf [name=username]'); if (u) { u.value = $('#ruser') ? '' : ''; }
       }
     } catch (x) { err(x); }
   };
@@ -1470,11 +1481,11 @@ async function renderSettings(sec) {
     if (sec === 'recycle') {
       const draw = async () => {
         const rows = await api('GET', '/api/recycle');
-        sp.innerHTML = `<div class="note">Deleted records wait here. <b>Restore</b> puts a record back exactly as it was. Nothing is ever lost: removing a record for good needs the <b>Installation Key</b> of this machine from Green Digitize.</div>
+        sp.innerHTML = `<div class="note">Deleted records wait here. <b>Restore</b> puts a record back exactly as it was. Nothing is ever lost: removing a record for good asks for your password.</div>
           ${rows.length ? `<div class="tscroll"><table class="tbl resp"><thead><tr><th>Document</th><th>Deleted by</th><th>When (UTC)</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td data-l="Document"><b>${esc(dn(r.doctype))}</b> ${esc(r.name)}</td><td data-l="By">${esc(r.deleted_by)}</td><td data-l="When">${esc(r.deleted_at)}</td>
-            <td style="white-space:nowrap"><button class="btn sm p" data-rs="${r.id}">↺ Restore</button> <button class="btn sm d" data-pg="${r.id}" title="Remove for good (installation key)">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">The Recycle Bin is empty.</div>'}`;
+            <td style="white-space:nowrap"><button class="btn sm p" data-rs="${r.id}">↺ Restore</button> <button class="btn sm d" data-pg="${r.id}" title="Remove for good (your password)">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">The Recycle Bin is empty.</div>'}`;
         $$('[data-rs]', sp).forEach(b => b.onclick = async () => { try { const r = await api('POST', `/api/recycle/${b.dataset.rs}/restore`); toast(`${r.name} restored`, 'ok'); draw(); } catch (e) { err(e); } });
-        $$('[data-pg]', sp).forEach(b => b.onclick = async () => { const k = await askBox('Remove for good', { input: 1, title: 'Remove for good', placeholder: 'Installation Key of this machine', ok: 'Remove', danger: 1 }); if (!k) return; try { await api('POST', `/api/recycle/${b.dataset.pg}/purge`, { key: k }); toast('Removed for good', 'ok'); draw(); } catch (e) { err(e); } });
+        $$('[data-pg]', sp).forEach(b => b.onclick = async () => { const k = await askBox('Remove for good', { input: 1, pw: 1, title: 'Remove for good', placeholder: 'Your password', ok: 'Remove', danger: 1 }); if (!k) return; try { await api('POST', `/api/recycle/${b.dataset.pg}/purge`, { password: k }); toast('Removed for good', 'ok'); draw(); } catch (e) { err(e); } });
       };
       return draw();
     }
@@ -1529,20 +1540,14 @@ async function renderSettings(sec) {
       };
     }
     if (sec === 'security') {
-      const k = await api('GET', '/api/settings/recovery');
+      const o = await api('GET', '/api/settings/reset-owner');
       sp.innerHTML = `<div class="card" style="max-width:760px"><h2 class="sec" style="margin-top:0">Forgot password</h2>
-        <p>On the <b>login page</b> click <b>Forgot password?</b> and enter the Recovery Key below; then choose the user and write the new password. Keep the key with the admin only.</p>
-        <h2 class="sec">Recovery Key</h2>
-        <div class="wwurl" style="background:#f9fafb;border-color:var(--bd)"><small style="color:var(--mu)">Your recovery key</small><code id="rk" style="font-size:18px;letter-spacing:1px;background:none;border:0">•••••-•••••-•••••-•••••</code>
-          <button class="btn sm" id="rks">Show</button><button class="btn sm" id="rkc">Copy</button><a class="btn sm" href="/api/settings/recovery/download">⬇ Save as .txt</a></div>
-        <p style="color:var(--mu);font-size:13px">Saved on the server drive: <code>${esc(k.file)}</code>. Write it on paper or keep the .txt on a USB. Anyone with this key can reset passwords.</p>
-        <h2 class="sec">Machine ID</h2><p>Last option, if the Recovery Key is lost: write to <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a> with this Machine ID. The <b>Installation Key</b> made for this PC is also needed to remove records from the Recycle Bin for good.</p>
-        <div class="mid"><code>${esc(k.machine_id || '')}</code></div>
-        <p><button class="btn d" id="rkn">Generate new key</button> <span style="color:var(--mu);font-size:12.5px">(old key stops working)</span></p></div>`;
-      let key = k.key;
-      $('#rks').onclick = () => { const s = $('#rk').textContent.startsWith('•'); $('#rk').textContent = s ? key : '•••••-•••••-•••••-•••••'; $('#rks').textContent = s ? 'Hide' : 'Show'; };
-      $('#rkc').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(key); toast('Recovery key copied', 'ok'); };
-      $('#rkn').onclick = async () => { if (!await askBox('Generate a new recovery key? The old key will stop working.')) return; const r = await api('POST', '/api/settings/recovery/new'); key = r.key; $('#rk').textContent = key; $('#rks').textContent = 'Hide'; toast('New recovery key created – save it now', 'ok'); };
+        <p>On the <b>login page</b> of this computer click <b>Forgot password?</b>. It makes a request code with the Machine ID and Licence ID below; e-mail it to Green Digitize, who sends back a key. The key works once, for 7 days, only on this computer, and opens the new password window for an admin user. From the LAN or World Wide it is not available.</p>
+        <div class="grid2"><div class="fld"><label>Machine ID</label><div class="mid"><code>${esc(o.machine_id)}</code></div></div><div class="fld"><label>Licence ID</label><div class="mid"><code>${esc(o.licence_id)}</code></div></div></div>
+        <h2 class="sec">Owner (checked by Green Digitize before a key is made)</h2>
+        <div class="grid2"><div class="fld"><label>Owner e-mail</label><input class="inp" id="owe" type="email" value="${esc(o.email)}" placeholder="name@example.com"></div><div class="fld"><label>Owner mobile</label><input class="inp" id="owm" inputmode="tel" value="${esc(o.mobile)}" placeholder="+966 5x xxx xxxx"></div></div>
+        <p><button class="btn p" id="ows">💾 Save</button></p></div>`;
+      $('#ows').onclick = async () => { try { await api('PUT', '/api/settings/reset-owner', { email: $('#owe').value, mobile: $('#owm').value }); toast('Saved', 'ok'); } catch (e) { err(e); } };
     }
     if (sec === 'reset') {
       sp.innerHTML = `<div class="card" style="max-width:760px"><div class="note" style="border-left-color:var(--red)">A <b>backup is made automatically</b> before reset (Settings › Backup can restore it).</div>
