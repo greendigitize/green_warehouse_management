@@ -24,21 +24,21 @@ const appIc = k => `<svg class="appi" viewBox="0 0 48 48">${APPI[k] || APPI.Apps
 
 const P = {
   box: '<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',
-  cart: '<circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/><path d="M2 3h3l2.6 12.2a2 2 0 002 1.6h8.2a2 2 0 002-1.5L21.5 8H6"/>',
+  cart: '<circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/><path d="M2 3h3"/><path d="M6 8h15.5l-1.7 7.3a2 2 0 01-2 1.5H9.6a2 2 0 01-2-1.6z"/>',
   factory: '<path d="M2 21V10l6 4V10l6 4V6l3-3h3v18z"/><path d="M6 17h2M11 17h2M16 17h2"/>',
   deliver: '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   truck: '<path d="M1 5h13v11H1z"/><path d="M14 8h5l4 4v4h-9"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/>',
-  chart: '<path d="M3 3v18h18"/><path d="M7 15v3M11 10v8M15 12v6M19 6v12"/>',
+  chart: '<path d="M3 3v18h18"/><rect x="6" y="13" width="3.2" height="5" rx=".9"/><rect x="11" y="8.5" width="3.2" height="9.5" rx=".9"/><rect x="16" y="5" width="3.2" height="13" rx=".9"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
   oil: '<path d="M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z"/>',
-  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6z"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M17 14.5c3 0 5 1.6 5 4.5"/>',
   money: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 10v4M18 10v4"/>',
-  swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
-  list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
-  tag: '<path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
-  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
-  wh: '<path d="M2 21V8l10-5 10 5v13"/><path d="M6 21v-8h12v8M6 17h12"/>',
+  swap: '<rect x="2.5" y="2.5" width="19" height="19" rx="5"/><path d="M7 9.5h10l-3-3M17 14.5H7l3 3"/>',
+  list: '<rect x="3" y="3.5" width="18" height="17" rx="3"/><path d="M8 9h9M8 13h9M8 17h5"/>',
+  tag: '<path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5" fill="#fff"/>',
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10z"/>',
+  wh: '<path d="M2 21V8l10-5 10 5v13z"/><path d="M6 21v-8h12v8M6 17h12"/>',
   recipe: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
   shield: '<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/>',
   cloud: '<path d="M7 18a5 5 0 01-.6-10A6 6 0 0118 9a4.5 4.5 0 01-.5 9z"/><path d="M12 11v6M9.5 13.5L12 11l2.5 2.5"/>',
@@ -47,12 +47,28 @@ const P = {
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
   doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
-  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13z"/><path d="M10 11v6M14 11v6"/>',
   sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   filter: '<path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/>',
   gearsm: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
 };
-const ic = (n, c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c || '#fff'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[n] || P.doc}</svg>`;
+// Duotone icons: the closed parts of each icon get a soft fill of the same colour, the lines stay strong.
+// Colours are made vibrant (full saturation, mid lightness) so icons never look dull.
+function vib(h) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return h;
+  const n = parseInt(m[1], 16); let r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let hh = 0, s = 0, l = (mx + mn) / 2;
+  if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh /= 6; }
+  if (s < .25) return h; // greys stay grey
+  const yg = hh > .13 && hh < .5; // yellow / green / cyan look too light at the same lightness, keep them a bit deeper
+  s = Math.max(s, .82); l = Math.min(yg ? .40 : .50, Math.max(yg ? .34 : .44, l));
+  const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return '#' + [f(hh + 1 / 3), f(hh), f(hh - 1 / 3)].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+}
+const ICFILL = {};
+const icFill = n => ICFILL[n] !== undefined ? ICFILL[n] : (ICFILL[n] = ((P[n] || P.doc).match(/<(circle|rect)[^>]*\/>|<path d="[^"]*[zZ][^"]*"\/>/g) || []).join(''));
+const ic = (n, c) => { const k = c ? vib(c) : '#fff'; const w = k.toLowerCase() === '#fff' || k.toLowerCase() === '#ffffff';
+  return `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g fill="${k}" fill-opacity="${w ? .3 : .2}" stroke="none">${icFill(n)}</g><g stroke="${k}" stroke-width="1.9">${P[n] || P.doc}</g></svg>`; };
 
 const MODS = [
   { k: 'Inventory', l: 'Inventory', c: '#1e8a57', i: 'box', dts: ['Item', 'Warehouse', 'Stock Transfer', 'Stock Adjustment', 'Scrap Entry', 'Unit Profile', 'Item Group'] },
@@ -63,11 +79,12 @@ const MODS = [
   { k: 'Reports', l: 'Reports', c: '#117a8b', i: 'chart' },
   { k: 'Settings', l: 'Settings', c: '#566573', i: 'gear' },
 ];
-const DTI = { Payroll: ['money', '#0ea5e9'], Payment: ['money', '#0e9f6e'], 'Vehicle Asset': ['truck', '#7c3aed'], 'Loan Installment': ['money', '#6366f1'], Item: ['tag', '#1e8a57'], Warehouse: ['wh', '#239b56'], 'Stock Transfer': ['swap', '#16a085'], 'Stock Adjustment': ['list', '#52be80'], UoM: ['box', '#7dcea0'], 'Unit Profile': ['list', '#00B050'], 'Scrap Entry': ['trash', '#d7353d'], 'Transport Payment': ['truck', '#16a9a5'], 'Item Group': ['list', '#58d68d'],
+const DTI = { Payroll: ['money', '#0ea5e9'], Payment: ['money', '#0e9f6e'], 'Vehicle Asset': ['truck', '#7c3aed'], 'Loan Installment': ['money', '#6366f1'], Item: ['tag', '#16a34a'], Warehouse: ['wh', '#0d9488'], 'Stock Transfer': ['swap', '#2563eb'], 'Stock Adjustment': ['list', '#9333ea'], UoM: ['box', '#7dcea0'], 'Unit Profile': ['list', '#ea580c'], 'Scrap Entry': ['trash', '#d7353d'], 'Transport Payment': ['truck', '#16a9a5'], 'Item Group': ['list', '#db2777'],
   'Purchase Receipt': ['cart', '#2874a6'], Vendor: ['users', '#5dade2'], 'Production Order': ['factory', '#7d3c98'], BOM: ['recipe', '#a569bd'], 'Delivery Order': ['deliver', '#d35400'], Customer: ['users', '#eb984e'],
   'Fleet Expense': ['oil', '#b03a2e'], Fleet: ['truck', '#cb4335'], Driver: ['user', '#e74c3c'], 'Driver Reimbursement': ['money', '#a04000'], 'Fleet Income': ['money', '#1e8449'], 'Partner Transaction': ['money', '#6e2c00'],
   Partner: ['users', '#935116'], 'Expense Type': ['list', '#cd6155'], User: ['user', '#566573'], Role: ['shield', '#2c3e50'], 'Driver Salary': ['money', '#159447'], 'Hired Vehicle': ['truck', '#ef8412'] };
 const CATI = { Summary: 'chart', Item: 'tag', Warehouse: 'wh', Production: 'factory', Driver: 'user', Fleet: 'truck' };
+const CATC = { Summary: '#2563eb', Item: '#16a34a', Warehouse: '#0d9488', Production: '#7c3aed', Driver: '#ea580c', Fleet: '#e11d48' };
 
 /* ---------------- api ---------------- */
 async function api(method, url, body) {
@@ -370,7 +387,7 @@ function drawRibbon(act) {
   if (!document.documentElement.classList.contains('ribbon')) { r.innerHTML = ''; return; }
   const mods = MODS.filter(modVisible);
   const tab = RIBTAB || act || (CUR === 'home' ? 'home' : (mods[0] || {}).k);
-  const linkIc = l => { const d = (l.key || '').startsWith('list/') ? l.key.slice(5) : ''; return d ? ic((DTI[d] || ['doc'])[0], (DTI[d] || [0, '#374151'])[1]) : (l.key || '').startsWith('report/') ? ic('chart', '#2563eb') : ic('gear', '#6b7280'); };
+  const linkIc = l => { const d = (l.key || '').startsWith('list/') ? l.key.slice(5) : ''; return d ? ic((DTI[d] || ['doc'])[0], (DTI[d] || [0, '#374151'])[1]) : (l.key || '').startsWith('report/') ? (r => ic(CATI[r] || 'chart', CATC[r] || '#2563eb'))((ME.reports.find(x => 'report/' + x.name === l.key) || {}).category) : ic('gear', '#6b7280'); };
   const m = mods.find(x => x.k === tab);
   r.innerHTML = `<div class="rtabs"><a class="rtab${tab === 'home' ? ' on' : ''}" href="#/" data-rt="home">Overview</a>${mods.map(x => `<a class="rtab${x.k === tab ? ' on' : ''}${x.k === act ? ' cur' : ''}" href="#/m/${x.k}" data-rt="${x.k}">${esc(x.l)}</a>`).join('')}</div>
     <div class="rbar">${m ? sideLinks(m).filter(l => !l.sep).map(l => `<a class="rbtn${l.key === CUR ? ' on' : ''}" href="${l.h}" title="${esc(l.l)}"><span class="rbi">${linkIc(l)}</span><span class="rbl">${esc(l.l)}</span></a>`).join('') : `<a class="rbtn on" href="#/"><span class="rbi">${appIc('Home')}</span><span class="rbl">Overview</span></a>`}</div>`;
@@ -1334,7 +1351,7 @@ function treeRows(o) {
 function renderReports() {
   const cats = ['Summary', 'Item', 'Warehouse', 'Production', 'Driver', 'Fleet'];
   shell([['Overview', '#/'], ['Reports']], `<div class="ph"><div><h1>Reports</h1><p>Item · Warehouse · Production · Driver · Fleet</p></div></div>
-   ${cats.map(c => { const rs = ME.reports.filter(r => r.category === c); return rs.length ? `<h2 class="sec">${c}</h2><div class="scs">${rs.map(r => `<a class="sc" href="#/report/${r.name}"><span class="sci">${ic(CATI[c] || 'chart', '#374151')}</span><span class="sct"><b>${esc(r.label.replace(/\s*\(.*\)/, ''))}</b><small>${esc((r.label.match(/\((.*)\)/) || [, c])[1])}</small></span></a>`).join('')}</div>` : ''; }).join('')}`, 'm/Reports');
+   ${cats.map(c => { const rs = ME.reports.filter(r => r.category === c); return rs.length ? `<h2 class="sec">${c}</h2><div class="scs">${rs.map(r => `<a class="sc" href="#/report/${r.name}"><span class="sci">${ic(CATI[c] || 'chart', CATC[c] || '#2563eb')}</span><span class="sct"><b>${esc(r.label.replace(/\s*\(.*\)/, ''))}</b><small>${esc((r.label.match(/\((.*)\)/) || [, c])[1])}</small></span></a>`).join('')}</div>` : ''; }).join('')}`, 'm/Reports');
 }
 async function renderReport(name, qs) {
   const R = ME.reports.find(r => r.name === name); if (!R) return go('#/m/Reports');
