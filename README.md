@@ -7,28 +7,20 @@
 </p>
 
 <p align="center">
-  <img src="assets/01-home.png" alt="Home dashboard" width="100%">
+  <img src="assets/01-overview.png" alt="Home dashboard" width="100%">
   <br><sub><b>Home</b>: KPI cards, production vs deliveries chart, trial balance at a glance</sub>
 </p>
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="assets/02-inventory.png" alt="Inventory" width="100%"><br><sub><b>Inventory</b>: items, multi-unit packages, warehouses</sub></td>
-    <td width="50%" align="center"><img src="assets/03-receiving.png" alt="Receiving" width="100%"><br><sub><b>Receiving</b>: goods receipt (stock in) from vendors</sub></td>
+    <td width="50%" align="center"><img src="assets/02-main-manu.png" alt="Inventory" width="100%"></td>
+    <td width="50%" align="center"><img src="assets/03-fleet.png" alt="Receiving" width="100%"></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="assets/04-manufacturing.png" alt="Manufacturing" width="100%"><br><sub><b>Manufacturing</b>: BOM with scrap → recycle cycle</sub></td>
-    <td width="50%" align="center"><img src="assets/05-delivery.png" alt="Delivery" width="100%"><br><sub><b>Delivery</b>: orders by fleet and driver</sub></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="assets/06-fleet.png" alt="Fleet" width="100%"><br><sub><b>Fleet</b>: expenses, drivers, partner equity</sub></td>
-    <td width="50%" align="center"><img src="assets/07-report.png" alt="Reports" width="100%"><br><sub><b>Reports</b>: trial balance, profit & loss, stock, fleet</sub></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="assets/08-settings.png" alt="Settings" width="80%"><br><sub><b>Settings</b>: modules on/off, users & roles, Excel print templates, backup, LAN + World Wide access</sub></td>
+    <td width="50%" align="center"><img src="assets/04-fleet-report.png" alt="Manufacturing" width="100%"></td>
+    <td width="50%" align="center"><img src="assets/05-appearance.png" alt="Appearance" width="100%"></td>
   </tr>
 </table>
-
 ---
 
 A complete, self-hosted business system for factories and distributors that run their own trucks.
@@ -42,7 +34,7 @@ It installs with **one click on Windows, Linux or macOS**, keeps your data in on
 - Soft neumorphic theme on every screen: raised cards and buttons, pressed-in fields, soft shadows
 - Calibri font by default (screen and print)
 - Odoo-style main menu: opens when the app starts, and with the apps button; every app as a big three-colour icon, the same icons in the left panel
-- Appearance per user (user menu › Appearance): Light, Dark or Auto (system) theme, menu as Left panel or Ribbon (top), 3D tilt of cards on mouse hover on/off, top bar colour and selected menu colour (default green #00B050)
+- Appearance per user (user menu › Appearance): Light, Dark or Auto (system) theme, top bar colour and selected menu colour (default green #00B050)
 - Ctrl + K opens a quick search for any list, form or report
 - Clean addresses like `localhost:8090/green/inventory/item` and `/green/receiving/purchase-receipt/PR-26-00001` (bookmark or share any page)
 - Every module page: 6-month line graph with the Top 5 beside it (items, vendors, products, customers, vehicles), then its documents
@@ -65,7 +57,7 @@ It installs with **one click on Windows, Linux or macOS**, keeps your data in on
 - Modules that are off disappear everywhere; their data is kept
 
 **Inventory**
-- Unit Profiles ready on install: Weight (base kg: 2Kg to 20Kg, 25Kg, 50Kg, Ton = 1000, Pallet 1.375T = 1375, Pallet 1.5T = 1500), Volume (base Liter: Gallon = 3.785, 5Gallon, 10Gallon, 15Gallon, 20Gallon, Can 5L, Can 20L, Drum 200L), Length (base Meter: Roll 50m, Roll 100m, Bale 500m) and Count (Nos, Dozen, Carton 24). Give a profile to many items; the base unit comes from it and is locked
+- Unit Profiles: define the units once (Weight: kg, 5Kg = 5, Ton = 1000, Pallet 1.5T = 1500; Fabric: Meter, Roll 50m, Roll 100m, Bale 500m) and give the profile to many items. The base unit comes from the profile and is locked
 - On receipts, transfers and deliveries only the units of that item are offered, searchable by name or size
 - Item code filled in automatically from the type (RM-0001 Raw Material, FG-0001 Finished Good, PM-0001 Packing, RC-0001 Recycle, SC-0001 Scrap); type your own pattern once (e.g. YRN-0005) and the next code follows it (YRN-0006)
 - Scrap entry: move finished or damaged goods to the Scrap warehouse, or write them off as a loss
@@ -141,7 +133,7 @@ It installs with **one click on Windows, Linux or macOS**, keeps your data in on
 - Trial Balance as a chart of accounts: groups 1 Assets, 2 Liabilities, 3 Equity, 4 Income, 5 Expenses with account codes (1001 Cash, 5001 …), groups expand / collapse, opening, period and closing columns for any dates (this week, month, year or custom)
 - Other users (e.g. Store Keeper) send an Edit Request with a reason; the manager gets a 🔔 notification and approves or rejects it. Stock does not change until approved
 - Only the admin deletes, and deleted records go to the Recycle Bin, from where they can be restored
-- Removing a record for good asks for the admin's password
+- Removing a record for good needs the Installation Key of that machine from Green Digitize
 
 **Security**
 - Users, Roles and per-document permissions: Read, Create, Edit, Submit/Approve, Cancel, Delete
@@ -150,9 +142,7 @@ It installs with **one click on Windows, Linux or macOS**, keeps your data in on
 - "Only own records" option, for example for drivers
 - Restrict users to selected warehouses
 - Audit log of every create, update, approve, cancel and delete
-- Company › Date Format: Auto (same as the PC's short date) or a fixed format such as DD-MM-YYYY, DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD or DD MMM YYYY, used on screens, reports and prints
-- Company Name, Country, E-mail and Mobile are required (setup and Settings › Company), for password reset and support from Green Digitize; the e-mail and mobile are filled in the Forgot password window by themselves
-- Forgot password? on the login page of the computer where it is installed (not from LAN / World Wide): it makes a request code with the Machine ID and Licence ID; e-mail it to Green Digitize, who sends back a one-time key (valid 7 days, only for that computer) that opens the new password window for an admin user
+- Forgot password? on the login page: a 6-digit code is e-mailed to the company e-mail (SMTP, e.g. Gmail App Password, set in Settings › Security); the code and this PC's Recovery Key (`data\recovery-key.txt`, only the admin sees it in Settings) are both needed to set a new password. Last option: greendigitize@gmail.com
 - On password change, choose to log out other devices, yourself, or all users
 - Reset Data (transactions only, or everything) with an automatic backup first
 
