@@ -75,7 +75,7 @@ app.get('/api/me', wrap(req => {
   // link targets must be known to the UI even if not readable
   const st = C.setupState();
   return { user: u, meta, modules: C.modules(), reports: Reports.listReports(u), company: C.getSingle('company'), version: VERSION, lan: u.network ? lanUrls() : [],
-    setup_needed: !st.done && !!u.is_admin, demo_mode: Demo.status().loaded, ui: C.getSingle('ui:' + u.username, {}) };
+    setup_needed: !st.done && !!u.is_admin, demo_mode: Demo.status().loaded, date_format: require('./datefmt').pattern(), ui: C.getSingle('ui:' + u.username, {}) };
 }));
 // appearance per user (top bar colour, theme, selected menu colour, left panel or ribbon, 3D tilt of cards)
 app.put('/api/ui', wrap(req => {
@@ -93,7 +93,7 @@ app.post('/api/setup', wrap(req => {
   if (!name) throw new C.UserError('Enter your company name');
   const co = C.getSingle('company');
   C.setSingle('company', Object.assign({}, co, { company_name: name, currency: String(b.currency || co.currency || 'PKR').trim().toUpperCase(), address: b.address || '', phone: b.phone || '', email: b.email || '', tax_id: b.tax_id || '' }));
-  const m = C.normModules(b.modules || {}); m.inventory = 1; C.setSingle('modules', C.normModules(m));
+  const m = C.normModules(b.modules || {}); m.inventory = 1; C.setSingle('modules', C.normModules(m)); setTimeout(() => register('First setup'), 2000);
   const sys = { username: 'system', is_admin: 1, warehouses: [], drivers: [], perms: new Proxy({}, { get: () => ({ read: 1, create: 1, write: 1, submit: 1, cancel: 1, delete: 1 }) }) };
   for (const w of (b.warehouses || [])) {
     const wn = String(w.name || '').trim(); if (!wn || C.exists('Warehouse', wn)) continue;
@@ -139,7 +139,8 @@ const localOnly = (req, res) => { if (isLocal(req)) return true; res.status(403)
 const MAIL_TO = ['greendigitize', 'gmail.com'].join('@');
 app.get('/api/reset/info', (req, res) => {
   if (!localOnly(req, res)) return;
-  res.json({ app: APP_NAME, machine_id: GR.machineId(), licence_id: licenceId(), to: MAIL_TO, subject: 'Password Reset of ' + APP_NAME });
+  const co = C.getSingle('company'), o = owner();
+  res.json({ app: APP_NAME, machine_id: GR.machineId(), licence_id: licenceId(), to: MAIL_TO, subject: 'Password Reset of ' + APP_NAME, email: o.email || co.email || '', mobile: o.mobile || co.phone || '' });
 });
 app.post('/api/reset/request', (req, res) => {
   if (!localOnly(req, res)) return;
@@ -185,7 +186,7 @@ app.put('/api/settings/reset-owner', wrap(req => {
   adminOnly(req.user); const b = req.body || {}, email = String(b.email || '').trim(), mobile = String(b.mobile || '').trim();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new C.UserError('Enter a valid owner e-mail');
   if (mobile && !/^\+?[\d\s-]{7,20}$/.test(mobile)) throw new C.UserError('Enter a valid owner mobile number');
-  C.setSingle('reset_owner', { email, mobile }); C.audit(req.user, 'Owner e-mail / mobile saved', 'Settings', 'reset'); return { ok: 1 };
+  C.setSingle('reset_owner', { email, mobile }); C.audit(req.user, 'Owner e-mail / mobile saved', 'Settings', 'reset'); register('Owner saved'); return { ok: 1 };
 }));
 // the old recovery-key file is not used any more
 try { fs.unlinkSync(path.join(C.DATA, 'recovery-key.txt')); } catch (e) {}
@@ -480,7 +481,17 @@ app.post('/api/templates/:dt/reset', wrap(async req => { adminOnly(req.user); aw
 
 /* ---------- settings ---------- */
 app.get('/api/settings/company', wrap(() => C.getSingle('company')));
-app.put('/api/settings/company', wrap(req => { adminOnly(req.user); const v = Object.assign(C.getSingle('company'), req.body); C.setSingle('company', v); return v; }));
+app.put('/api/settings/company', wrap(req => {
+  adminOnly(req.user); const v = Object.assign(C.getSingle('company'), req.body);
+  if (v.date_format && !require('./datefmt').CHOICES.includes(v.date_format)) v.date_format = 'auto';
+  C.setSingle('company', v); register('Company saved'); return Object.assign({}, v, { date_pattern: require('./datefmt').pattern() });
+}));
+app.get('/api/settings/date-formats', wrap(() => { const D = require('./datefmt'); return { choices: D.CHOICES, pc: D.pcPattern(), sample: D.CHOICES.map(f => D.format('2026-03-25', f === 'auto' ? D.pcPattern() : f)) }; }));
+app.get('/api/settings/registration', wrap(req => { adminOnly(req.user); return C.getSingle('registration', {}); }));
+// registration with Green Digitize (register.js): after the company is saved, at start and every 6 hours until it went through
+const Reg = require('./register');
+function register(reason) { Reg.send(reason, { licence_id: licenceId(), machine_id: GR.machineId(), demo: Demo.status().loaded }).catch(() => { }); }
+setTimeout(() => register('Start'), 30e3); setInterval(() => register('Retry'), 6 * 3600e3).unref();
 app.get('/api/settings/backup', wrap(req => {
   adminOnly(req.user);
   const s = Backup.settings();

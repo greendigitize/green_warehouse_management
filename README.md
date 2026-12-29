@@ -150,6 +150,8 @@ It installs with **one click on Windows, Linux or macOS**, keeps your data in on
 - "Only own records" option, for example for drivers
 - Restrict users to selected warehouses
 - Audit log of every create, update, approve, cancel and delete
+- Company › Date Format: Auto (same as the PC's short date) or a fixed format such as DD-MM-YYYY, DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD or DD MMM YYYY, used on screens, reports and prints
+- Registration: saving the company registers the copy with Green Digitize (company name, e-mail, mobile, country, version) for support and password reset; the e-mail and mobile are filled in the Forgot password window by themselves
 - Forgot password? on the login page of the computer where it is installed (not from LAN / World Wide): it makes a request code with the Machine ID and Licence ID; e-mail it to Green Digitize, who sends back a one-time key (valid 7 days, only for that computer) that opens the new password window for an admin user
 - On password change, choose to log out other devices, yourself, or all users
 - Reset Data (transactions only, or everything) with an automatic backup first

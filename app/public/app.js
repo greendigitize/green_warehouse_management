@@ -291,9 +291,12 @@ function fmt(v, t) {
   if (t === 'float') return (+v).toLocaleString('en-US', { maximumFractionDigits: 3 });
   if (t === 'int') return (+v).toLocaleString('en-US');
   if (t === 'check') return +v ? '✔' : '';
-  if (t === 'date' && /^\d{4}-\d\d-\d\d$/.test(v)) { const [y, m, d] = v.split('-'); return `${d}-${m}-${y}`; }
+  if (t === 'date' && /^\d{4}-\d\d-\d\d$/.test(v)) return fdate(v, (ME && ME.date_format) || 'DD-MM-YYYY');
   return String(v);
 }
+// date in the chosen format (Settings › Company › Date Format; Auto = the PC's short date)
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], MONF = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function fdate(v, pat) { const [y, m, d] = String(v).slice(0, 10).split('-'); return pat.replace(/YYYY|YY|MMMM|MMM|MM|M|DD|D/g, t => ({ YYYY: y, YY: y.slice(2), MMMM: MONF[+m - 1], MMM: MON3[+m - 1], MM: m, M: String(+m), DD: d, D: String(+d) })[t]); }
 const meta = dt => ME.meta[dt];
 const dn = dt => (ME.meta[dt] && ME.meta[dt].dname) || dt; // display name (e.g. Purchase Receipt -> Goods Receipt)
 const perm = (dt, p) => ME.user.perms[dt] && ME.user.perms[dt][p] && !(ME.demo_mode && p !== 'read'); // demo is read-only
@@ -393,10 +396,11 @@ function drawSide() {
   $$('.head', side).forEach(h => h.classList.toggle('on', h.dataset.key === 'home' ? CUR === 'home' : h.dataset.head === act));
   $$('.kids a', side).forEach(a => a.classList.toggle('on', a.dataset.key === CUR));
 }
+const TILT_SEL = '.kpi,.sc,.pc,.tbpanel,.hgrid .panel,#fin .panel,#recent,.chartp,.top5,.lchart,.app-ic';
 // 3D tilt of cards on hover (Appearance): random side, never more than twice the same; wide cards turn less.
 // The card leaves the tilt only when the mouse leaves the place where the card was flat, so it never flickers.
 (function () {
-  const SEL = '.kpi,.sc,.pc,.tbpanel,#fin>.panel,.chartp,.top5';
+  const SEL = TILT_SEL;
   let last = 1, same = 0, act = null, box = null; const until = new WeakMap();
   const side = () => { let n = Math.random() < .5 ? -1 : 1; if (n === last) { if (++same > 2) { n = -n; same = 1; } } else same = 1; last = n; return n; };
   const can = () => document.documentElement.classList.contains('tilt3d') && !(window.matchMedia && matchMedia('(hover: none), (prefers-reduced-motion: reduce)').matches);
@@ -571,7 +575,8 @@ function openForgot() {
     info = r; $('#fs0').style.display = 'none'; $('#fs1').style.display = '';
     $('#fgmid').textContent = r.machine_id; $('#fglic').textContent = r.licence_id; $('#fgto').textContent = r.to;
     $('#fgsub').innerHTML = `Subject: <b>${esc(r.subject)}</b>. Green Digitize sends back a key; paste it below.`;
-    $('#fgem').focus();
+    $('#fgem').value = r.email || ''; $('#fgmo').value = r.mobile || '';
+    (r.email ? (r.mobile ? $('#fgmake') : $('#fgmo')) : $('#fgem')).focus();
   }).catch(x => { $('#fgmsg').innerHTML = esc(x.message || 'Not available'); $('#fgclose').style.display = ''; });
   $('#fgmake').onclick = async () => {
     try {
@@ -1451,14 +1456,17 @@ async function renderSettings(sec) {
   const sp = $('#sp');
   try {
     if (sec === 'company') {
-      const c = await api('GET', '/api/settings/company');
+      const [c, dfs] = await Promise.all([api('GET', '/api/settings/company'), api('GET', '/api/settings/date-formats').catch(() => ({ choices: ['auto'], pc: '', sample: [''] }))]);
       const fs = [['company_name', 'Company Name'], ['address', 'Address'], ['phone', 'Phone'], ['email', 'Email'], ['tax_id', 'VAT / Tax No'], ['cr_no', 'CR No'], ['currency', 'Currency (e.g. SAR, PKR)'], ['vat_rate', 'VAT % (e.g. 15)']];
       sp.innerHTML = `<div class="card"><div class="grid">${fs.map(([k, l]) => `<div class="fld"><label>${l}</label><input class="inp" data-k="${k}" value="${esc(c[k])}"${k === 'email' ? ' type="email" placeholder="name@example.com"' : ''}></div>`).join('')}
         <div class="fld"><label>VAT Registered (VAT on expense bills is recoverable)</label><select class="inp" data-k="vat_registered"><option value="0" ${+c.vat_registered ? '' : 'selected'}>No — VAT is part of the expense</option><option value="1" ${+c.vat_registered ? 'selected' : ''}>Yes — VAT goes to VAT Input</option></select></div>
+        <div class="fld"><label>Date Format</label><select class="inp" data-k="date_format" id="dfmt">${dfs.choices.map((f, i) => `<option value="${f}" ${(c.date_format || 'auto') === f ? 'selected' : ''}>${f === 'auto' ? 'Auto — same as this PC (' + esc(dfs.pc) + ')' : esc(f)} · ${esc(dfs.sample[i])}</option>`).join('')}</select></div>
         <div class="fld"><label>Logo (used in print templates as {{company.logo}})</label><div class="img">${c.logo ? `<img src="${esc(c.logo)}">` : ''}<label class="btn sm">Upload Logo<input type="file" accept="image/*" id="logo" hidden></label></div></div></div>
-        <p><button class="btn p" id="sv">💾 Save</button></p></div>`;
+        <p><button class="btn p" id="sv">💾 Save</button></p>
+        <p class="muted" style="font-size:12.5px;margin:6px 0 0">When you save, this copy is registered with Green Digitize (company name, e-mail, mobile, country, version) for support and password reset. <span id="regst"></span></p></div>`;
+      api('GET', '/api/settings/registration').then(r => { $('#regst').textContent = r.sent_at ? 'Registered on ' + fmt(r.sent_at.slice(0, 10), 'date') + '.' : ''; }).catch(() => { });
       $('#logo').onchange = async e => { const f = e.target.files[0]; const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); }); const r = await api('POST', '/api/upload', { name: f.name, data }); c.logo = r.url; await api('PUT', '/api/settings/company', c); renderSettings('company'); };
-      $('#sv').onclick = async () => { for (const el of $$('[data-k]', sp)) c[el.dataset.k] = el.value; if (c.email && !EMAIL_RE.test(String(c.email).trim())) return err(new Error('Enter a valid e-mail: ' + EMAIL_HINT)); try { ME.company = await api('PUT', '/api/settings/company', c); toast('Company settings saved', 'ok'); renderSettings('company'); } catch (e) { err(e); } };
+      $('#sv').onclick = async () => { for (const el of $$('[data-k]', sp)) c[el.dataset.k] = el.value; if (c.email && !EMAIL_RE.test(String(c.email).trim())) return err(new Error('Enter a valid e-mail: ' + EMAIL_HINT)); try { ME.company = await api('PUT', '/api/settings/company', c); ME.date_format = ME.company.date_pattern || ME.date_format; delete ME.company.date_pattern; toast('Company settings saved', 'ok'); renderSettings('company'); } catch (e) { err(e); } };
     }
     if (sec === 'users') {
       // drivers only when Fleet is on — users and roles never depend on it
