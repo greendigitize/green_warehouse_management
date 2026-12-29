@@ -675,3 +675,15 @@ html.tilt3d :is(.kpi,.sc,.pc,.tbpanel,#fin>.panel,.chartp,.top5){transition:tran
 @media (hover:hover) and (prefers-reduced-motion:no-preference){
   html.tilt3d .tilt-on{transform:perspective(1000px) rotate3d(.5,var(--side,1),0,var(--turn,24deg)) !important;box-shadow:0 14px 26px rgba(0,0,0,.20) !important;position:relative;z-index:2}
 }
+/* v2.7.2: Fluent duotone icons are filled shapes, give them a little more room */
+.sci svg{width:25px;height:25px}
+.kwell svg{width:30px;height:30px}
+.rbi{width:28px;height:28px}.rbi svg{width:28px;height:28px}
+
+/* v2.8: the password reset window is wide (two columns), scrolls inside the screen and keeps its buttons visible */
+#recm{overflow-y:auto;place-items:start center;padding:24px 16px}
+#recm .fgcard{width:min(860px,96vw);max-width:none;margin:auto}
+.fgcols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.fgfoot{display:flex;gap:8px;position:sticky;bottom:-24px;padding:12px 0 4px;background:inherit;z-index:2}
+#fgcode{height:96px}
+@media (max-width:760px){.fgcols{grid-template-columns:1fr}}

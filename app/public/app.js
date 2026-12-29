@@ -61,14 +61,48 @@ function vib(h) {
   if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh /= 6; }
   if (s < .25) return h; // greys stay grey
   const yg = hh > .13 && hh < .5; // yellow / green / cyan look too light at the same lightness, keep them a bit deeper
-  s = Math.max(s, .82); l = Math.min(yg ? .40 : .50, Math.max(yg ? .34 : .44, l));
+  s = Math.max(s, .9); l = Math.min(yg ? .43 : .54, Math.max(yg ? .38 : .47, l));
   const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
   return '#' + [f(hh + 1 / 3), f(hh), f(hh - 1 / 3)].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
 }
-const ICFILL = {};
-const icFill = n => ICFILL[n] !== undefined ? ICFILL[n] : (ICFILL[n] = ((P[n] || P.doc).match(/<(circle|rect)[^>]*\/>|<path d="[^"]*[zZ][^"]*"\/>/g) || []).join(''));
-const ic = (n, c) => { const k = c ? vib(c) : '#fff'; const w = k.toLowerCase() === '#fff' || k.toLowerCase() === '#ffffff';
-  return `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g fill="${k}" fill-opacity="${w ? .3 : .2}" stroke="none">${icFill(n)}</g><g stroke="${k}" stroke-width="1.9">${P[n] || P.doc}</g></svg>`; };
+// Fluent duotone icons (chosen style A): [soft back layer, solid front layer], 24×24, filled shapes only
+const FP = {
+  box: ['<path d="M3 7.2L12 3l9 4.2v9.6L12 21l-9-4.2z"/>', '<path d="M3 7.2L12 3l9 4.2-9 4.3z"/><path d="M11.2 12.6h1.6V21h-1.6z"/>'],
+  cart: ['<path d="M5.5 6h16l-2 8.2a2 2 0 01-2 1.5H9.3a2 2 0 01-2-1.6z"/>', '<rect x="1.5" y="3" width="5.2" height="2.3" rx="1.15"/><circle cx="9.6" cy="19.4" r="2.1"/><circle cx="17.4" cy="19.4" r="2.1"/>'],
+  factory: ['<path d="M2 21V10.5l6 3.6v-3.6l6 3.6V6l2.6-3h3.4L22 6v15z"/>', '<rect x="5" y="16.4" width="3" height="2.6" rx=".7"/><rect x="10.5" y="16.4" width="3" height="2.6" rx=".7"/><rect x="16" y="16.4" width="3" height="2.6" rx=".7"/><rect x="16.6" y="3" width="3.4" height="4.6" rx=".8"/>'],
+  deliver: ['<path d="M2 6.5A1.5 1.5 0 013.5 5H14v11.5H2z"/>', '<path d="M14 9h4.2L22 12.8v3.7h-8z"/><circle cx="7" cy="18.3" r="2.3"/><circle cx="17.5" cy="18.3" r="2.3"/>'],
+  truck: ['<path d="M1 6A1.5 1.5 0 012.5 4.5H14v11.6H1z"/>', '<path d="M14 8h5l4 4.2v3.9h-9z"/><circle cx="5.5" cy="18.2" r="2.3"/><circle cx="18.5" cy="18.2" r="2.3"/>'],
+  chart: ['<rect x="3" y="12" width="4.6" height="9" rx="1.2"/><rect x="16.4" y="3" width="4.6" height="18" rx="1.2"/>', '<rect x="9.7" y="7.5" width="4.6" height="13.5" rx="1.2"/>'],
+  gear: ['<path d="M10.3 2h3.4l.6 2.7 2 .9 2.4-1.5 2.4 2.4-1.5 2.4.9 2 2.7.6v3.4l-2.7.6-.9 2 1.5 2.4-2.4 2.4-2.4-1.5-2 .9-.6 2.7h-3.4l-.6-2.7-2-.9-2.4 1.5-2.4-2.4 1.5-2.4-.9-2L2 13.7v-3.4l2.7-.6.9-2-1.5-2.4 2.4-2.4 2.4 1.5 2-.9z"/>', '<circle cx="12" cy="12" r="3.6"/>'],
+  oil: ['<path d="M12 2.5s7 7.6 7 12.3a7 7 0 01-14 0C5 10.1 12 2.5 12 2.5z"/>', '<path d="M12 10.5s3.3 3.6 3.3 5.6a3.3 3.3 0 01-6.6 0c0-2 3.3-5.6 3.3-5.6z"/>'],
+  user: ['<path d="M3.5 21c0-4.6 3.8-7.3 8.5-7.3s8.5 2.7 8.5 7.3z"/>', '<circle cx="12" cy="7.6" r="4.2"/>'],
+  users: ['<path d="M14.6 20.8c0-3 1.6-5.3 4.2-5.9 2.4.4 3.7 2.5 3.7 5.9z"/><circle cx="17.2" cy="8.6" r="3"/>', '<path d="M1.5 21c0-4.2 3.3-6.8 7.5-6.8s7.5 2.6 7.5 6.8z"/><circle cx="9" cy="7.8" r="3.8"/>'],
+  money: ['<rect x="2" y="5.5" width="20" height="13" rx="2.6"/>', '<circle cx="12" cy="12" r="3.3"/><circle cx="5.6" cy="12" r="1.1"/><circle cx="18.4" cy="12" r="1.1"/>'],
+  swap: ['<path d="M21 17.5H9v3l-6-4.8L9 11v3h12z"/>', '<path d="M3 6.5h12v-3l6 4.8-6 4.7v-3H3z"/>'],
+  list: ['<rect x="3" y="3" width="18" height="18" rx="3.5"/>', '<rect x="7" y="7.2" width="10" height="2.1" rx="1.05"/><rect x="7" y="11" width="10" height="2.1" rx="1.05"/><rect x="7" y="14.8" width="6.2" height="2.1" rx="1.05"/>'],
+  tag: ['<path d="M3 4.6A1.6 1.6 0 014.6 3H11l9.6 9.6a1.6 1.6 0 010 2.2l-5.8 5.8a1.6 1.6 0 01-2.2 0L3 11z"/>', '<circle cx="8" cy="8" r="2.1"/>'],
+  home: ['<path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1z"/>', '<rect x="9.5" y="13.5" width="5" height="7.5" rx="1"/>'],
+  wh: ['<path d="M2 9.6L12 4l10 5.6V20a1 1 0 01-1 1H3a1 1 0 01-1-1z"/>', '<rect x="7" y="12.5" width="10" height="8.5" rx="1"/>'],
+  recipe: ['<path d="M5 3.5A1.5 1.5 0 016.5 2H14l5 5v13.5a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 015 20.5z"/>', '<path d="M14 2l5 5h-3.5A1.5 1.5 0 0114 5.5z"/><rect x="8" y="11.5" width="8" height="1.9" rx=".95"/><rect x="8" y="15.3" width="8" height="1.9" rx=".95"/>'],
+  doc: ['<path d="M5 3.5A1.5 1.5 0 016.5 2H14l5 5v13.5a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 015 20.5z"/>', '<path d="M14 2l5 5h-3.5A1.5 1.5 0 0114 5.5z"/>'],
+  shield: ['<path d="M12 2l8.5 3.6v6.2c0 5-3.6 8.7-8.5 10.2-4.9-1.5-8.5-5.2-8.5-10.2V5.6z"/>', '<path d="M10.6 15.6l-3.4-3.4 1.6-1.6 1.8 1.8 4.6-4.6 1.6 1.6z"/>'],
+  cloud: ['<path d="M7 19a5 5 0 01-.7-9.95A6.5 6.5 0 0118.6 9.6 4.7 4.7 0 0117.5 19z"/>', '<path d="M12 9.6l3.7 3.8h-2.5V17h-2.4v-3.6H8.3z"/>'],
+  print: ['<rect x="2.5" y="8" width="19" height="9.5" rx="2.5"/>', '<rect x="6.5" y="3" width="11" height="4" rx="1"/><rect x="6.5" y="13.5" width="11" height="7.5" rx="1"/>'],
+  net: ['<circle cx="12" cy="12" r="9.5"/>', '<path d="M12 2.5c2.5 2.7 3.8 6 3.8 9.5S14.5 18.8 12 21.5c-2.5-2.7-3.8-6-3.8-9.5S9.5 5.2 12 2.5z"/>'],
+  key: ['<circle cx="8" cy="15.5" r="5.5"/>', '<path d="M11 12.1l8.4-8.4 2.1 2.1-1.5 1.5 1.6 1.6-1.6 1.6-1.6-1.6-1.3 1.3 1.1 1.1-1.6 1.6-1.1-1.1-3.4 3.4z"/><circle cx="7.4" cy="16.1" r="1.6"/>'],
+  trash: ['<path d="M5.8 8.5h12.4l-1 11.6a1.6 1.6 0 01-1.6 1.4H8.4a1.6 1.6 0 01-1.6-1.4z"/>', '<rect x="3.5" y="4.6" width="17" height="2.8" rx="1.2"/><rect x="9" y="2.5" width="6" height="2.6" rx="1"/>'],
+  building: ['<path d="M3.5 21V4.5A1.5 1.5 0 015 3h9.5A1.5 1.5 0 0116 4.5V21z"/><path d="M16 9h3A1.5 1.5 0 0120.5 10.5V21H16z"/>', '<rect x="6.5" y="6.5" width="2.4" height="2.4" rx=".5"/><rect x="10.6" y="6.5" width="2.4" height="2.4" rx=".5"/><rect x="6.5" y="10.8" width="2.4" height="2.4" rx=".5"/><rect x="10.6" y="10.8" width="2.4" height="2.4" rx=".5"/><rect x="7.6" y="16" width="4.3" height="5" rx=".8"/>'],
+  toggle: ['<rect x="2" y="6.5" width="20" height="11" rx="5.5"/>', '<circle cx="16.5" cy="12" r="3.8"/>'],
+  sheet: ['<rect x="3" y="3" width="18" height="18" rx="3"/>', '<rect x="3" y="3" width="18" height="4.6" rx="2"/><rect x="6" y="10" width="5" height="2.6" rx=".6"/><rect x="13" y="10" width="5" height="2.6" rx=".6"/><rect x="6" y="14.8" width="5" height="2.6" rx=".6"/><rect x="13" y="14.8" width="5" height="2.6" rx=".6"/>'],
+  spark: ['<path d="M11 3l2.4 6.6L20 12l-6.6 2.4L11 21l-2.4-6.6L2 12l6.6-2.4z"/>', '<path d="M19 2l1 2.8 2.8 1-2.8 1-1 2.8-1-2.8L15.2 6l2.8-1z"/>'],
+  refresh: ['<circle cx="12" cy="12" r="9.5"/>', '<path d="M12 6a6 6 0 015.4 3.4H15.2l3.6 3.6 3.6-3.6h-2.6A8.3 8.3 0 1012 20.3a8.2 8.2 0 006.4-3.1l-1.8-1.4A6 6 0 1112 6z"/>'],
+  clip: ['<rect x="4" y="4" width="16" height="18" rx="2.5"/>', '<rect x="8.5" y="2" width="7" height="4" rx="1.2"/><rect x="7.5" y="10" width="9" height="1.9" rx=".95"/><rect x="7.5" y="13.8" width="9" height="1.9" rx=".95"/><rect x="7.5" y="17.4" width="5.5" height="1.9" rx=".95"/>'],
+  download: ['<circle cx="12" cy="12" r="9.5"/>', '<path d="M10.8 5.5h2.4v6.4H16l-4 4.4-4-4.4h2.8z"/><rect x="7.5" y="17.3" width="9" height="1.9" rx=".95"/>'],
+};
+const SETI = { company: ['building', '#2563eb'], modules: ['toggle', '#7c3aed'], users: ['users', '#db2777'], templates: ['sheet', '#16a34a'], backup: ['cloud', '#0ea5e9'], demo: ['spark', '#f59e0b'], security: ['shield', '#059669'], reset: ['refresh', '#ea580c'], recycle: ['trash', '#e11d48'], audit: ['clip', '#4f46e5'], network: ['net', '#0891b2'], updates: ['download', '#9333ea'], password: ['key', '#ca8a04'] };
+const ic = (n, c) => { const k = c ? vib(c) : '#fff', w = /^#f{3}(f{3})?$/i.test(k), f = FP[n];
+  if (f) return `<svg viewBox="0 0 24 24"><g fill="${k}" fill-opacity="${w ? .45 : .3}">${f[0]}</g><g fill="${k}">${f[1]}</g></svg>`;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="${k}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[n] || P.doc}</svg>`; };
 
 const MODS = [
   { k: 'Inventory', l: 'Inventory', c: '#1e8a57', i: 'box', dts: ['Item', 'Warehouse', 'Stock Transfer', 'Stock Adjustment', 'Scrap Entry', 'Unit Profile', 'Item Group'] },
@@ -387,7 +421,7 @@ function drawRibbon(act) {
   if (!document.documentElement.classList.contains('ribbon')) { r.innerHTML = ''; return; }
   const mods = MODS.filter(modVisible);
   const tab = RIBTAB || act || (CUR === 'home' ? 'home' : (mods[0] || {}).k);
-  const linkIc = l => { const d = (l.key || '').startsWith('list/') ? l.key.slice(5) : ''; return d ? ic((DTI[d] || ['doc'])[0], (DTI[d] || [0, '#374151'])[1]) : (l.key || '').startsWith('report/') ? (r => ic(CATI[r] || 'chart', CATC[r] || '#2563eb'))((ME.reports.find(x => 'report/' + x.name === l.key) || {}).category) : ic('gear', '#6b7280'); };
+  const linkIc = l => { const d = (l.key || '').startsWith('list/') ? l.key.slice(5) : ''; return d ? ic((DTI[d] || ['doc'])[0], (DTI[d] || [0, '#374151'])[1]) : (l.key || '').startsWith('report/') ? (r => ic(CATI[r] || 'chart', CATC[r] || '#2563eb'))((ME.reports.find(x => 'report/' + x.name === l.key) || {}).category) : (s => ic(s[0], s[1]))(SETI[(l.key || '').replace('settings/', '')] || ['gear', '#6b7280']); };
   const m = mods.find(x => x.k === tab);
   r.innerHTML = `<div class="rtabs"><a class="rtab${tab === 'home' ? ' on' : ''}" href="#/" data-rt="home">Overview</a>${mods.map(x => `<a class="rtab${x.k === tab ? ' on' : ''}${x.k === act ? ' cur' : ''}" href="#/m/${x.k}" data-rt="${x.k}">${esc(x.l)}</a>`).join('')}</div>
     <div class="rbar">${m ? sideLinks(m).filter(l => !l.sep).map(l => `<a class="rbtn${l.key === CUR ? ' on' : ''}" href="${l.h}" title="${esc(l.l)}"><span class="rbi">${linkIc(l)}</span><span class="rbl">${esc(l.l)}</span></a>`).join('') : `<a class="rbtn on" href="#/"><span class="rbi">${appIc('Home')}</span><span class="rbl">Overview</span></a>`}</div>`;
@@ -512,18 +546,18 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, EMAIL_HINT = 'Enter a valid e-
 function openForgot() {
   if ($('#recm')) return;
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'recm';
-  m.innerHTML = `<form class="lcard" id="fgf" style="max-width:460px" autocomplete="off"><h1 style="font-size:19px;margin-top:0">🔑 Reset Password</h1>
+  m.innerHTML = `<form class="lcard fgcard" id="fgf" autocomplete="off"><h1 style="font-size:19px;margin-top:0">🔑 Reset Password</h1>
     <div id="fs0"><p class="muted" id="fgmsg">Loading…</p></div>
-    <div id="fs1" style="display:none">
+    <div id="fs1" style="display:none"><div class="fgcols"><div>
       <div class="grid2"><div class="fld"><label>Machine ID</label><div class="mid"><code id="fgmid">…</code></div></div><div class="fld"><label>Licence ID</label><div class="mid"><code id="fglic">…</code></div></div></div>
       <div class="fld"><label>Your e-mail</label><input class="inp" id="fgem" type="email" placeholder="name@example.com"></div>
       <div class="fld"><label>Your mobile</label><input class="inp" id="fgmo" inputmode="tel" placeholder="+966 5x xxx xxxx"></div>
-      <p><button type="button" class="btn p" id="fgmake" style="width:100%;justify-content:center">Make code</button></p>
+      <p><button type="button" class="btn p" id="fgmake" style="width:100%;justify-content:center">1 · Make code</button></p></div><div>
       <div id="fgreq" style="display:none"><div class="fld"><label>Request code – send it to <b id="fgto"></b></label><textarea class="inp" id="fgcode" rows="3" readonly style="font-family:monospace;font-size:12px;word-break:break-all"></textarea></div>
         <p style="display:flex;gap:8px"><button type="button" class="btn" id="fgcopy">⧉ Copy</button><a class="btn" id="fgmail">✉ Open e-mail</a></p>
         <p class="muted" style="font-size:12.5px" id="fgsub"></p></div>
-      <div class="fld"><label>Key from Green Digitize (GKEY1…)</label><textarea class="inp" id="fgkey" rows="2" placeholder="Paste the key here" style="font-family:monospace;font-size:12px;word-break:break-all"></textarea></div>
-      <div style="display:flex;gap:8px"><button class="btn p" style="flex:1;justify-content:center">Check key</button><button type="button" class="btn fgx">Cancel</button></div></div>
+      <div class="fld"><label>2 · Key from Green Digitize (GKEY1…)</label><textarea class="inp" id="fgkey" rows="3" placeholder="Paste the key here" style="font-family:monospace;font-size:12px;word-break:break-all"></textarea></div></div></div>
+      <div class="fgfoot"><button class="btn p" style="flex:1;justify-content:center">3 · Check key</button><button type="button" class="btn fgx">Cancel</button></div></div>
     <div id="fs2" style="display:none"><div class="fld"><label>Admin user</label><select class="inp" id="ruser"></select></div>
       <div class="fld"><label>New Password</label><input class="inp" type="password" id="rnew" autocomplete="new-password"></div>
       <div class="fld"><label>Confirm Password</label><input class="inp" type="password" id="rcon" autocomplete="new-password"></div>
@@ -542,7 +576,7 @@ function openForgot() {
   $('#fgmake').onclick = async () => {
     try {
       const r = await api('POST', '/api/reset/request', { email: $('#fgem').value, mobile: $('#fgmo').value });
-      $('#fgcode').value = r.code; $('#fgreq').style.display = '';
+      $('#fgcode').value = r.code; $('#fgreq').style.display = ''; setTimeout(() => $('#fgreq').scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30);
       $('#fgmail').href = `mailto:${info.to}?subject=${encodeURIComponent(info.subject)}&body=${encodeURIComponent('Request code:\n' + r.code + '\n\nE-mail: ' + $('#fgem').value + '\nMobile: ' + $('#fgmo').value)}`;
       toast('Code made. Copy it and e-mail it to Green Digitize.', 'ok');
     } catch (x) { err(x); }
@@ -554,7 +588,7 @@ function openForgot() {
       if (!tok) {
         const r = await api('POST', '/api/reset/check', { key: $('#fgkey').value });
         tok = r.token; $('#ruser').innerHTML = r.users.map(u => `<option value="${esc(u.name)}">${esc(u.name)}${u.full_name ? ' · ' + esc(u.full_name) : ''}</option>`).join('');
-        $('#fs1').style.display = 'none'; $('#fs2').style.display = ''; $('#rnew').focus();
+        $('#fs1').style.display = 'none'; $('#fs2').style.display = ''; m.scrollTop = 0; $('#rnew').focus();
       } else {
         await api('POST', '/api/reset/save', { token: tok, username: $('#ruser').value, new_password: $('#rnew').value, confirm: $('#rcon').value });
         toast('Password changed. Login with the new password.', 'ok'); close();
